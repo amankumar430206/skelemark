@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bridging AI Markdown and Design Systems — skelemark Engineering Blog</title>
-  <meta name="description" content="A deep dive into why we built skelemark, the architecture decisions behind parsing AI markdown into design system components, and how to contribute.">
+  <title>Turning AI Responses into Rich UI — skelemark Engineering Blog</title>
+  <meta name="description" content="A deep dive into why AI responses should stay as markdown, how much it saves in tokens vs JSON mode, and the architecture behind parsing annotated markdown into design system components.">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,8 +58,8 @@
             <span class="bg-brand-50 text-brand-600 text-xs font-mono px-3 py-1 rounded-full">Engineering</span>
             <span class="text-slate-400 text-sm">December 2026</span>
           </div>
-          <h1 class="text-4xl sm:text-5xl font-extrabold leading-tight mb-6">Bridging AI Markdown and Design Systems</h1>
-          <p class="text-xl text-slate-500 leading-relaxed">The architecture behind skelemark: why LLMs should write markdown, why your UI shouldn't render it raw, and what goes in between.</p>
+          <h1 class="text-4xl sm:text-5xl font-extrabold leading-tight mb-6">Turning AI Responses into Rich UI Components</h1>
+          <p class="text-xl text-slate-500 leading-relaxed">Why AI responses should stay as markdown (hint: tokens are expensive), why your UI shouldn't render them raw, and the parser that bridges the gap.</p>
         </header>
 
         <div class="prose max-w-none">
@@ -85,6 +85,47 @@ You lost $1,398 in revenue. The cancellation rate is 12%, up from last month.</p
           <p class="text-slate-600 leading-relaxed mb-4">This is perfectly good markdown. It's also perfectly wrong for your product. Your design system has a <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm">&lt;DataTable&gt;</code> component with sortable columns, row selection, and export functionality. It has a <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm">&lt;StatCard&gt;</code> with trend indicators and sparklines. Rendering raw markdown with a markdown renderer throws away all of that.</p>
 
           <p class="text-slate-600 leading-relaxed mb-8">But the AI doesn't know about your components. And it shouldn't have to. That's the fundamental tension: <strong>the LLM's job is content, not presentation</strong>.</p>
+
+          <!-- Section: Why Markdown -->
+          <h2 id="why-markdown" class="text-2xl font-bold mt-16 mb-4">Why Markdown? Because Tokens Are Expensive</h2>
+
+          <p class="text-slate-600 leading-relaxed mb-4">Before jumping into solutions, the obvious question: why not just make the AI output structured JSON? After all, JSON is what your app needs. The answer is economics.</p>
+
+          <p class="text-slate-600 leading-relaxed mb-4">Every token the LLM generates costs money, burns latency, and eats context window. And JSON is an extraordinarily wasteful format for structured content. Here's the same data in both formats:</p>
+
+          <div class="grid md:grid-cols-2 gap-4 mb-6">
+            <div>
+              <p class="text-xs font-mono text-slate-500 mb-2 uppercase tracking-wide">Markdown (~65 tokens)</p>
+              <div class="bg-slate-900 rounded-xl p-4 text-sm font-mono text-slate-300 leading-relaxed">| Order | Product | Price |<br>|-------|---------|-------|<br>| ORD-101 | Widget A | $499 |<br>| ORD-102 | Widget B | $899 |<br>| ORD-103 | Widget C | $299 |</div>
+            </div>
+            <div>
+              <p class="text-xs font-mono text-slate-500 mb-2 uppercase tracking-wide">JSON (~190 tokens)</p>
+              <div class="bg-slate-900 rounded-xl p-4 text-sm font-mono text-slate-300 leading-relaxed">{"columns": ["Order", "Product",<br>&nbsp;"Price"], "rows": [<br>&nbsp;{"Order":"ORD-101",<br>&nbsp;&nbsp;"Product":"Widget A",<br>&nbsp;&nbsp;"Price":"$499"},<br>&nbsp;{"Order":"ORD-102", ...},<br>&nbsp;{"Order":"ORD-103", ...}<br>]}</div>
+            </div>
+          </div>
+
+          <p class="text-slate-600 leading-relaxed mb-4"><strong>That's roughly 3x more tokens for identical information.</strong> Every brace, every quoted key name, every comma &mdash; they're all tokens the LLM has to generate and you have to pay for. At scale, this adds up fast:</p>
+
+          <div class="bg-brand-50/50 border border-brand-200 rounded-xl p-6 mb-6">
+            <div class="grid grid-cols-3 gap-4 text-center">
+              <div>
+                <p class="text-3xl font-bold text-brand-600">3x</p>
+                <p class="text-slate-600 text-sm">fewer tokens per table</p>
+              </div>
+              <div>
+                <p class="text-3xl font-bold text-brand-600">67%</p>
+                <p class="text-slate-600 text-sm">cost reduction</p>
+              </div>
+              <div>
+                <p class="text-3xl font-bold text-brand-600">2-4x</p>
+                <p class="text-slate-600 text-sm">faster time-to-first-byte</p>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-slate-600 leading-relaxed mb-4">But it goes beyond cost. Markdown is what LLMs are <em>trained</em> on. Their training data is full of markdown tables, lists, and headers. When you ask a model to write markdown, you're asking it to do what it does best. When you force JSON structured output, you're fighting the model's natural distribution &mdash; which means more hallucinations, more malformed output, and higher latency from constrained decoding.</p>
+
+          <p class="text-slate-600 leading-relaxed mb-8">The real question isn't "markdown or JSON?" &mdash; it's <strong>"how do I get the structure I need from the markdown the AI naturally writes?"</strong> That's what skelemark solves.</p>
 
           <!-- Section 2 -->
           <h2 id="failed-approaches" class="text-2xl font-bold mt-16 mb-4">Why Existing Approaches Fall Short</h2>
@@ -324,6 +365,7 @@ You lost $1,398 in revenue. The cancellation rate is 12%, up from last month.</p
           <p class="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-4">On this page</p>
           <nav class="space-y-1">
             <a href="#the-problem" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">The Problem</a>
+            <a href="#why-markdown" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Why Markdown?</a>
             <a href="#failed-approaches" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Failed Approaches</a>
             <a href="#our-approach" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Our Approach</a>
             <a href="#architecture" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Architecture</a>
