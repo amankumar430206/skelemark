@@ -157,6 +157,91 @@ You lost $1,398 in revenue. The cancellation rate is 12%, up from last month.</p
             <li>Malformed input crashes the parser instead of degrading</li>
           </ul>
 
+          <!-- Section: Custom Fences vs Alternatives -->
+          <h2 id="why-fences" class="text-2xl font-bold mt-16 mb-4">Why Custom Fences Win</h2>
+
+          <p class="text-slate-600 leading-relaxed mb-4">So if JSON mode is too expensive and MDX is too fragile, what about generating HTML directly? Or sticking with plain markdown? Here's how custom fences compare against every approach:</p>
+
+          <div class="overflow-x-auto mb-6">
+            <table class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="border-b-2 border-slate-200">
+                  <th class="text-left py-3 pr-4 font-semibold text-slate-700">Criteria</th>
+                  <th class="text-left py-3 pr-4 font-semibold text-slate-700">Custom Fences</th>
+                  <th class="text-left py-3 pr-4 font-semibold text-slate-700">HTML</th>
+                  <th class="text-left py-3 font-semibold text-slate-700">Plain Markdown</th>
+                </tr>
+              </thead>
+              <tbody class="text-slate-600">
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4 font-medium">Token cost</td><td class="py-2.5 pr-4"><span class="text-green-600 font-medium">Low&ndash;Medium</span></td><td class="py-2.5 pr-4"><span class="text-red-500 font-medium">High</span></td><td class="py-2.5"><span class="text-green-600 font-medium">Lowest</span></td></tr>
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4 font-medium">LLM generation ease</td><td class="py-2.5 pr-4">Easy</td><td class="py-2.5 pr-4">Complex</td><td class="py-2.5">Very easy</td></tr>
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4 font-medium">Parsing complexity</td><td class="py-2.5 pr-4">Easy</td><td class="py-2.5 pr-4">Moderate</td><td class="py-2.5">Easy</td></tr>
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4 font-medium">UI customization</td><td class="py-2.5 pr-4"><span class="text-green-600 font-medium">Excellent</span></td><td class="py-2.5 pr-4">Excellent</td><td class="py-2.5"><span class="text-red-500 font-medium">Limited</span></td></tr>
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4 font-medium">Security</td><td class="py-2.5 pr-4"><span class="text-green-600 font-medium">Safe</span></td><td class="py-2.5 pr-4"><span class="text-red-500 font-medium">Needs sanitization</span></td><td class="py-2.5">Safe</td></tr>
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4 font-medium">Consistency</td><td class="py-2.5 pr-4">High</td><td class="py-2.5 pr-4">Depends on generation</td><td class="py-2.5">High</td></tr>
+                <tr><td class="py-2.5 pr-4 font-medium">Responsive UI</td><td class="py-2.5 pr-4"><span class="text-green-600 font-medium">Frontend controlled</span></td><td class="py-2.5 pr-4">Possible</td><td class="py-2.5">Renderer controlled</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="text-slate-600 leading-relaxed mb-4">The core advantage: <strong>the LLM generates structured, predictable output instead of managing presentation markup.</strong> Compare the HTML approach to custom fences for a single stat card:</p>
+
+          <div class="grid md:grid-cols-2 gap-4 mb-6">
+            <div>
+              <p class="text-xs font-mono text-slate-500 mb-2 uppercase tracking-wide">HTML approach</p>
+              <div class="bg-slate-900 rounded-xl p-4 overflow-x-auto">
+                <pre class="font-mono text-sm text-slate-300 leading-relaxed">&lt;div class="stat-card"&gt;
+  &lt;span&gt;Total Revenue&lt;/span&gt;
+  &lt;h2&gt;&#8377;5.2 Cr&lt;/h2&gt;
+&lt;/div&gt;</pre>
+              </div>
+            </div>
+            <div>
+              <p class="text-xs font-mono text-slate-500 mb-2 uppercase tracking-wide">Custom fence approach</p>
+              <div class="bg-slate-900 rounded-xl p-4 overflow-x-auto">
+                <pre class="font-mono text-sm leading-relaxed"><span class="text-amber-400">|||stat-card</span> <span class="text-emerald-400">{"label":"Total Revenue","value":"&#8377;5.2 Cr","trend":"up"}</span>
+<span class="text-amber-400">|||</span></pre>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-slate-600 leading-relaxed mb-4">With custom fences, your frontend parses the annotation and renders its own React (or Vue, Svelte, etc.) component. This gives you:</p>
+
+          <ul class="list-disc pl-6 text-slate-600 mb-4 space-y-2">
+            <li><strong>Consistent UI across all AI responses</strong> &mdash; the component always looks the same, regardless of how the LLM phrases things.</li>
+            <li><strong>Complete control over styling</strong> &mdash; your design system handles rendering, not arbitrary HTML from the model.</li>
+            <li><strong>No XSS surface</strong> &mdash; there's no arbitrary HTML or CSS generated by the LLM. The parser outputs structured data, never DOM nodes.</li>
+            <li><strong>Easier component-level customization</strong> &mdash; swap a card design, add a chart type, change a table style &mdash; all without touching the AI prompt.</li>
+            <li><strong>Less output complexity</strong> &mdash; the LLM writes two lines instead of a DOM tree, reducing hallucination risk.</li>
+          </ul>
+
+          <h3 class="text-lg font-semibold mt-8 mb-3">The Recommended Architecture</h3>
+
+          <p class="text-slate-600 leading-relaxed mb-4">In practice, production AI apps use a hybrid rendering architecture where each content type routes to the right renderer:</p>
+
+          <div class="overflow-x-auto mb-6">
+            <table class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="border-b-2 border-slate-200">
+                  <th class="text-left py-3 pr-4 font-semibold text-slate-700">Content Type</th>
+                  <th class="text-left py-3 font-semibold text-slate-700">Rendering Strategy</th>
+                </tr>
+              </thead>
+              <tbody class="text-slate-600">
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4">Headings, paragraphs, lists</td><td class="py-2.5">Standard markdown renderer</td></tr>
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4">Data tables</td><td class="py-2.5"><code class="bg-slate-100 px-1 rounded text-xs font-mono">|||data-table</code> &rarr; your <code class="bg-slate-100 px-1 rounded text-xs font-mono">&lt;DataTable&gt;</code></td></tr>
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4">KPIs &amp; metrics</td><td class="py-2.5"><code class="bg-slate-100 px-1 rounded text-xs font-mono">|||stat-card</code> &rarr; your <code class="bg-slate-100 px-1 rounded text-xs font-mono">&lt;StatCard&gt;</code></td></tr>
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4">Action items</td><td class="py-2.5"><code class="bg-slate-100 px-1 rounded text-xs font-mono">|||action-list</code> &rarr; your <code class="bg-slate-100 px-1 rounded text-xs font-mono">&lt;ActionList&gt;</code></td></tr>
+                <tr class="border-b border-slate-100"><td class="py-2.5 pr-4">Charts &amp; visualizations</td><td class="py-2.5"><code class="bg-slate-100 px-1 rounded text-xs font-mono">|||chart</code> &rarr; your <code class="bg-slate-100 px-1 rounded text-xs font-mono">&lt;Chart&gt;</code></td></tr>
+                <tr><td class="py-2.5 pr-4">Complex interactive UI</td><td class="py-2.5">Custom components via any fence name</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-brand-50/50 border border-brand-200 rounded-xl p-5 mb-8">
+            <p class="text-brand-800 text-sm"><strong>Verdict:</strong> Custom fences are the sweet spot &mdash; they're a lightweight annotation layer that gives you full UI control without the token cost of JSON mode, the security risks of HTML generation, or the rigidity of plain markdown. For narrative content, let the LLM write markdown. For structured data and interactive components, fence it.</p>
+          </div>
+
           <!-- Section 3 -->
           <h2 id="our-approach" class="text-2xl font-bold mt-16 mb-4">Our Approach: Annotated Markdown</h2>
 
@@ -367,6 +452,7 @@ You lost $1,398 in revenue. The cancellation rate is 12%, up from last month.</p
             <a href="#the-problem" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">The Problem</a>
             <a href="#why-markdown" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Why Markdown?</a>
             <a href="#failed-approaches" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Failed Approaches</a>
+            <a href="#why-fences" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Why Custom Fences</a>
             <a href="#our-approach" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Our Approach</a>
             <a href="#architecture" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Architecture</a>
             <a href="#streaming" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Streaming</a>
