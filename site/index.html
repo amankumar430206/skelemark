@@ -297,14 +297,32 @@
       <h2 class="text-3xl font-bold text-center mb-4">Quick Start</h2>
       <p class="text-slate-500 text-center mb-12">Three lines to parse. Any framework to render.</p>
 
-      <div class="bg-slate-900 rounded-2xl overflow-hidden border border-slate-800">
-        <div class="flex items-center gap-2 px-5 py-3 border-b border-slate-800">
-          <div class="w-3 h-3 rounded-full bg-red-500/70"></div>
-          <div class="w-3 h-3 rounded-full bg-yellow-500/70"></div>
-          <div class="w-3 h-3 rounded-full bg-green-500/70"></div>
-          <span class="ml-3 text-xs text-slate-500 font-mono">app.ts</span>
+      <!-- Step 1: System Prompt -->
+      <div class="mb-6">
+        <div class="flex items-center gap-3 mb-3">
+          <span class="bg-brand-500 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">1</span>
+          <h3 class="font-semibold text-slate-800">Give your AI this system prompt</h3>
         </div>
-        <pre class="p-5 overflow-x-auto"><code class="text-sm font-mono leading-relaxed"><span class="text-purple-400">import</span> <span class="text-slate-300">{ createParser }</span> <span class="text-purple-400">from</span> <span class="text-green-400">'skelemark'</span>
+        <div class="relative bg-slate-50 rounded-xl border border-slate-200 p-5">
+          <pre id="system-prompt" class="font-mono text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">When your response includes tabular data, wrap the markdown table in |||data-table fences. When it includes a key metric, add it as |||stat-card {"label":"...", "value":"...", "trend":"up|down"}. When it includes a list of actions or items, wrap them in |||action-list fences. Always close fences with ||| on its own line. Write everything else as normal markdown.</pre>
+          <button onclick="navigator.clipboard.writeText(document.getElementById('system-prompt').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1500)" class="absolute top-3 right-3 bg-white border border-slate-200 hover:border-slate-300 text-slate-500 hover:text-slate-700 text-xs px-3 py-1.5 rounded-lg font-medium transition shadow-sm">Copy</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Install & Parse -->
+      <div class="mb-6">
+        <div class="flex items-center gap-3 mb-3">
+          <span class="bg-brand-500 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">2</span>
+          <h3 class="font-semibold text-slate-800">Install and parse</h3>
+        </div>
+        <div class="bg-slate-900 rounded-2xl overflow-hidden border border-slate-800">
+          <div class="flex items-center gap-2 px-5 py-3 border-b border-slate-800">
+            <div class="w-3 h-3 rounded-full bg-red-500/70"></div>
+            <div class="w-3 h-3 rounded-full bg-yellow-500/70"></div>
+            <div class="w-3 h-3 rounded-full bg-green-500/70"></div>
+            <span class="ml-3 text-xs text-slate-500 font-mono">app.ts</span>
+          </div>
+          <pre class="p-5 overflow-x-auto"><code class="text-sm font-mono leading-relaxed"><span class="text-purple-400">import</span> <span class="text-slate-300">{ createParser }</span> <span class="text-purple-400">from</span> <span class="text-green-400">'skelemark'</span>
 
 <span class="text-purple-400">const</span> <span class="text-blue-300">parser</span> <span class="text-slate-500">=</span> <span class="text-yellow-300">createParser</span><span class="text-slate-400">({</span>
   <span class="text-blue-300">components</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span>
@@ -326,6 +344,20 @@
     <span class="text-slate-500">?</span> <span class="text-slate-300">&lt;</span><span class="text-yellow-300">Component</span> <span class="text-blue-300">name</span><span class="text-slate-500">=</span><span class="text-slate-400">{</span><span class="text-blue-300">block.name</span><span class="text-slate-400">}</span> <span class="text-slate-500">{...</span><span class="text-blue-300">block.props</span><span class="text-slate-500">}</span> <span class="text-slate-300">/></span>
     <span class="text-slate-500">:</span> <span class="text-slate-300">&lt;</span><span class="text-yellow-300">Markdown</span><span class="text-slate-300">></span><span class="text-slate-400">{</span><span class="text-blue-300">block.content</span><span class="text-slate-400">}</span><span class="text-slate-300">&lt;/</span><span class="text-yellow-300">Markdown</span><span class="text-slate-300">></span>
 <span class="text-slate-400">)</span></code></pre>
+        </div>
+      </div>
+
+      <!-- Step 3: Prompt for coding agents -->
+      <div>
+        <div class="flex items-center gap-3 mb-3">
+          <span class="bg-brand-500 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">3</span>
+          <h3 class="font-semibold text-slate-800">Or paste this into your coding agent</h3>
+        </div>
+        <div class="relative bg-slate-50 rounded-xl border border-slate-200 p-5">
+          <pre id="agent-prompt" class="font-mono text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">Install skelemark (npm i skelemark). Use it to parse AI markdown responses that contain |||component-name annotations into structured JSON blocks. Set up createParser with components config: data-table (propsMap: columns=$columns, rows=$rows), stat-card (propsMap: label=$.label, value=$.value), action-list (propsMap: items=$items). Use createStream() for real-time streaming from OpenAI/Anthropic APIs — call stream.push(chunk) on each SSE chunk and stream.end() when done. Each push returns completed blocks incrementally. Render block.type === 'component' with your design system components, and block.type === 'markdown' with a markdown renderer. Add this to the AI's system prompt: "Wrap tables in |||data-table fences, stats in |||stat-card with inline JSON, action items in |||action-list fences. Close with ||| on its own line."</pre>
+          <button onclick="navigator.clipboard.writeText(document.getElementById('agent-prompt').textContent);this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1500)" class="absolute top-3 right-3 bg-white border border-slate-200 hover:border-slate-300 text-slate-500 hover:text-slate-700 text-xs px-3 py-1.5 rounded-lg font-medium transition shadow-sm">Copy</button>
+          <p class="text-xs text-slate-400 mt-3">Works with Claude Code, Cursor, Copilot, Windsurf, Cline, and any AI coding assistant.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -620,38 +652,107 @@
       return blocks;
     }
 
+    function renderMdInline(text) {
+      return text
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
+        .replace(/`(.+?)`/g, '<code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono">$1</code>');
+    }
+
+    function renderMdTable(lines) {
+      const rows = lines.filter(r => r.trim() && !r.match(/^\|[\s-:|]+\|$/));
+      if (rows.length === 0) return null;
+      const parse = r => r.split('|').map(c => c.trim()).filter(Boolean);
+      const headers = parse(rows[0]);
+      const data = rows.slice(1).map(parse);
+      const wrap = document.createElement('div');
+      wrap.className = 'rounded-lg border border-slate-200 overflow-hidden shadow-sm my-2';
+      let html = '<table class="w-full text-sm"><thead class="bg-brand-500 text-white"><tr>';
+      headers.forEach(h => html += `<th class="text-left px-3 py-2.5 font-medium text-xs">${renderMdInline(h)}</th>`);
+      html += '</tr></thead><tbody>';
+      data.forEach((r, i) => {
+        html += `<tr class="border-t border-slate-100${i%2?' bg-slate-50':''}">`;
+        r.forEach((c, ci) => {
+          html += `<td class="px-3 py-2.5${ci===0?' font-medium text-brand-600':''}">${renderMdInline(c)}</td>`;
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+      wrap.innerHTML = html;
+      return wrap;
+    }
+
+    function renderMarkdownBlock(content) {
+      const lines = content.split('\n');
+      const frag = document.createDocumentFragment();
+      let i = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        if (line.match(/^\|.+\|/)) {
+          const tableLines = [];
+          while (i < lines.length && lines[i].match(/^\|/)) { tableLines.push(lines[i]); i++; }
+          const tbl = renderMdTable(tableLines);
+          if (tbl) frag.appendChild(tbl);
+          continue;
+        }
+        if (line.match(/^#{1,6}\s/)) {
+          const m = line.match(/^(#{1,6})\s+(.+)$/);
+          if (m) {
+            const level = m[1].length;
+            const el = document.createElement('h' + Math.min(level, 6));
+            const sizes = ['','text-2xl font-bold','text-xl font-bold','text-lg font-semibold','text-base font-semibold','text-sm font-semibold','text-sm font-medium'];
+            el.className = `${sizes[level]} text-slate-900 mt-4 mb-2`;
+            el.innerHTML = renderMdInline(m[2]);
+            frag.appendChild(el);
+          }
+          i++; continue;
+        }
+        if (line.match(/^>\s/)) {
+          const el = document.createElement('blockquote');
+          el.className = 'border-l-4 border-brand-400 bg-brand-50/50 pl-4 py-2 pr-3 my-2 rounded-r-lg text-sm text-slate-700';
+          el.innerHTML = renderMdInline(line.replace(/^>\s*/, ''));
+          frag.appendChild(el);
+          i++; continue;
+        }
+        if (line.match(/^[-*+]\s/) || line.match(/^\d+[.)]\s/)) {
+          const listItems = [];
+          while (i < lines.length && (lines[i].match(/^[-*+]\s/) || lines[i].match(/^\d+[.)]\s/))) {
+            listItems.push(lines[i].replace(/^[-*+]\s+|^\d+[.)]\s+/, ''));
+            i++;
+          }
+          const ul = document.createElement('ul');
+          ul.className = 'list-disc pl-5 space-y-1 text-sm text-slate-600 my-2';
+          listItems.forEach(item => { const li = document.createElement('li'); li.innerHTML = renderMdInline(item); ul.appendChild(li); });
+          frag.appendChild(ul);
+          continue;
+        }
+        if (line.match(/^---+$/)) {
+          const hr = document.createElement('hr');
+          hr.className = 'border-slate-200 my-4';
+          frag.appendChild(hr);
+          i++; continue;
+        }
+        const trimmed = line.trim();
+        if (trimmed === '') { i++; continue; }
+        const p = document.createElement('p');
+        p.className = 'text-slate-700 text-sm leading-relaxed my-1';
+        p.innerHTML = renderMdInline(trimmed);
+        frag.appendChild(p);
+        i++;
+      }
+      return frag;
+    }
+
     function renderPlayground() {
       const blocks = parseMd(pgInput.value);
       pgOutput.innerHTML = '';
 
       blocks.forEach(b => {
         if (b.type === 'markdown') {
-          const p = document.createElement('p');
-          p.className = 'text-slate-700 leading-relaxed';
-          p.textContent = b.content;
-          pgOutput.appendChild(p);
+          pgOutput.appendChild(renderMarkdownBlock(b.content));
         } else if (b.name === 'data-table') {
-          const rows = b.body.split('\n').filter(r => r.trim() && !r.match(/^\|[\s-|]+\|$/));
-          if (rows.length === 0) return;
-          const parse = r => r.split('|').map(c => c.trim()).filter(Boolean);
-          const headers = parse(rows[0]);
-          const data = rows.slice(1).map(parse);
-          const wrap = document.createElement('div');
-          wrap.className = 'rounded-lg border border-slate-200 overflow-hidden shadow-sm';
-          let html = '<table class="w-full text-sm"><thead class="bg-brand-500 text-white"><tr>';
-          headers.forEach(h => html += `<th class="text-left px-3 py-2.5 font-medium text-xs">${h}</th>`);
-          html += '</tr></thead><tbody>';
-          data.forEach((r, i) => {
-            html += `<tr class="border-t border-slate-100${i%2?' bg-slate-50':''}">`;
-            r.forEach((c, ci) => {
-              const cls = ci===0 ? ' font-medium text-brand-600' : c==='Hit'?' text-green-600 font-medium': c==='Exceeded'?' text-emerald-600 font-semibold':'';
-              html += `<td class="px-3 py-2.5${cls}">${c}</td>`;
-            });
-            html += '</tr>';
-          });
-          html += '</tbody></table>';
-          wrap.innerHTML = html;
-          pgOutput.appendChild(wrap);
+          const tbl = renderMdTable(b.body.split('\n'));
+          if (tbl) pgOutput.appendChild(tbl);
         } else if (b.name === 'stat-card') {
           const el = document.createElement('div');
           const trend = b.props.trend === 'up' ? '<span class="text-emerald-500 text-sm ml-2">↑</span>' : b.props.trend === 'down' ? '<span class="text-red-500 text-sm ml-2">↓</span>' : '';
