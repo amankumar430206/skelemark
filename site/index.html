@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>skelemark — Parse AI Markdown into Design System Components</title>
+  <meta name="description" content="Framework-agnostic library that parses AI markdown responses with component annotations into structured JSON your React, Vue, or Svelte app can render with its own design system.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: { 50:'#eef2ff',100:'#e0e7ff',200:'#c7d2fe',300:'#a5b4fc',400:'#818cf8',500:'#6366f1',600:'#4f46e5',700:'#4338ca',800:'#3730a3',900:'#312e81',950:'#1e1b4e' },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+    .cursor-blink::after { content:''; display:inline-block; width:2px; height:1.1em; background:#818cf8; margin-left:1px; vertical-align:text-bottom; animation:blink 1s step-end infinite; }
+    @keyframes fadeInUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+    .fade-in-up { animation: fadeInUp .5s ease-out forwards; }
+    .fade-in-up-delay-1 { animation-delay: .15s; opacity:0; }
+    .fade-in-up-delay-2 { animation-delay: .3s; opacity:0; }
+    @keyframes slideIn { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+    .slide-in { animation: slideIn .4s ease-out forwards; }
+    .annotation { color: #b45309; font-weight: 600; }
+    .json-prop { color: #047857; }
+    .tab-active { background: rgba(99,102,241,.15); color: #818cf8; border-color: #6366f1; }
+    .design-panel { display:none; } .design-panel.active { display:block; }
+    pre code { font-size: 0.85rem; line-height: 1.6; }
+    .hero-glow { box-shadow: 0 0 80px rgba(99,102,241,.08), 0 0 160px rgba(99,102,241,.04); }
+    @keyframes fadeSwap { 0%{opacity:0;transform:translateY(12px)} 100%{opacity:1;transform:translateY(0)} }
+    .fade-swap { animation: fadeSwap .35s ease-out forwards; }
+    .ds-label { transition: all .3s ease; }
+  </style>
+</head>
+<body class="bg-white text-slate-900 font-sans antialiased">
+
+  <!-- Nav -->
+  <nav class="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <a href="/" class="text-slate-900 font-bold text-lg tracking-tight">skel<span class="text-brand-500">emark</span></a>
+      <div class="flex items-center gap-6">
+        <a href="#showcase" class="text-slate-500 hover:text-slate-900 text-sm transition hidden sm:block">Showcase</a>
+        <a href="#start" class="text-slate-500 hover:text-slate-900 text-sm transition hidden sm:block">Quick Start</a>
+        <a href="blog.html" class="text-slate-500 hover:text-slate-900 text-sm transition">Engineering Blog</a>
+        <a href="https://github.com/amankumar430206/skelemark" target="_blank" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-sm px-4 py-2 rounded-lg transition">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="bg-gradient-to-b from-brand-50/60 via-white to-white min-h-screen pt-16 flex items-center relative overflow-hidden">
+    <div class="absolute inset-0 opacity-40">
+      <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-brand-200/40 rounded-full blur-3xl"></div>
+      <div class="absolute bottom-1/3 right-1/4 w-80 h-80 bg-purple-200/30 rounded-full blur-3xl"></div>
+    </div>
+    <div class="max-w-6xl mx-auto px-6 py-20 relative z-10 w-full">
+      <div class="text-center mb-16">
+        <p class="text-brand-500 font-mono text-sm mb-4 tracking-wide">npm install skelemark</p>
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 leading-tight mb-6">
+          From AI Markdown<br>to <span class="bg-gradient-to-r from-brand-500 to-purple-500 bg-clip-text text-transparent">Your Components</span>
+        </h1>
+        <p class="text-slate-500 text-lg max-w-2xl mx-auto leading-relaxed">
+          LLMs write markdown. Your app renders components. skelemark is the parser in between — it turns annotated AI responses into structured JSON your design system can hydrate.
+        </p>
+      </div>
+
+      <!-- Animated Demo -->
+      <div class="grid lg:grid-cols-2 gap-0 max-w-5xl mx-auto hero-glow rounded-2xl overflow-hidden border border-slate-200 bg-white">
+        <!-- Left: Markdown Input -->
+        <div class="bg-slate-900 p-5">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="w-3 h-3 rounded-full bg-red-500/70"></div>
+            <div class="w-3 h-3 rounded-full bg-yellow-500/70"></div>
+            <div class="w-3 h-3 rounded-full bg-green-500/70"></div>
+            <span class="ml-3 text-xs text-slate-500 font-mono">AI Response (markdown)</span>
+          </div>
+          <pre class="font-mono text-sm text-slate-300 leading-relaxed min-h-[320px]"><code id="typing-target"></code></pre>
+        </div>
+        <!-- Right: Rendered Preview -->
+        <div class="bg-white p-5 border-l border-slate-200">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <div class="w-2 h-2 rounded-full bg-brand-400"></div>
+              <span class="text-xs text-slate-400 font-mono">Your UI</span>
+            </div>
+            <span id="ds-label" class="ds-label text-xs font-medium text-brand-500 bg-brand-50 px-2.5 py-1 rounded-full"></span>
+          </div>
+          <div id="preview-target" class="min-h-[320px] space-y-4"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-center gap-4 mt-10">
+        <a href="#start" class="bg-brand-500 hover:bg-brand-600 text-white px-6 py-3 rounded-lg font-medium transition">Get Started</a>
+        <button id="replay-btn" class="border border-slate-300 hover:border-slate-400 text-slate-600 px-6 py-3 rounded-lg font-medium transition">Replay Demo</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Problem -->
+  <section class="py-24 bg-slate-50">
+    <div class="max-w-5xl mx-auto px-6">
+      <h2 class="text-3xl font-bold text-center mb-4">The Problem Nobody Talks About</h2>
+      <p class="text-slate-500 text-center max-w-2xl mx-auto mb-16">Every AI-powered product hits the same wall. The LLM gives you markdown. Your product has a design system. They don't speak the same language.</p>
+      <div class="grid md:grid-cols-3 gap-6">
+        <div class="bg-white rounded-xl p-6 border border-slate-200">
+          <div class="text-2xl mb-3">&#x1F916;</div>
+          <h3 class="font-semibold mb-2">JSON mode wastes tokens</h3>
+          <p class="text-slate-500 text-sm leading-relaxed">Forcing LLMs to output JSON for UI structure burns context window on braces and keys. Markdown is their native format — 3-5x more token-efficient.</p>
+        </div>
+        <div class="bg-white rounded-xl p-6 border border-slate-200">
+          <div class="text-2xl mb-3">&#x1F9E9;</div>
+          <h3 class="font-semibold mb-2">Templates don't scale</h3>
+          <p class="text-slate-500 text-sm leading-relaxed">You can't predefine templates for every permutation of natural language. AI responses are infinite — your template library is finite.</p>
+        </div>
+        <div class="bg-white rounded-xl p-6 border border-slate-200">
+          <div class="text-2xl mb-3">&#x1F527;</div>
+          <h3 class="font-semibold mb-2">Custom regex breaks</h3>
+          <p class="text-slate-500 text-sm leading-relaxed">Regex works for 3 cases, then edge case #4 breaks it. Tables split across chunks, nested content, malformed input — you need a real parser.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="py-24">
+    <div class="max-w-5xl mx-auto px-6">
+      <h2 class="text-3xl font-bold text-center mb-4">How It Works</h2>
+      <p class="text-slate-500 text-center max-w-2xl mx-auto mb-16">Three steps. The AI writes markdown, skelemark parses it, your app renders it.</p>
+      <div class="grid md:grid-cols-3 gap-8">
+        <div class="text-center">
+          <div class="w-14 h-14 bg-brand-50 text-brand-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-xl font-bold">1</div>
+          <h3 class="font-semibold mb-2">AI Writes Markdown</h3>
+          <p class="text-slate-500 text-sm">The LLM writes natural markdown and adds <code class="bg-slate-100 px-1 rounded text-xs font-mono">|||component-name</code> annotations where rich UI is needed.</p>
+        </div>
+        <div class="text-center">
+          <div class="w-14 h-14 bg-brand-50 text-brand-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-xl font-bold">2</div>
+          <h3 class="font-semibold mb-2">skelemark Parses</h3>
+          <p class="text-slate-500 text-sm">The parser segments input into markdown and component blocks, extracts tables/lists, resolves props via your config.</p>
+        </div>
+        <div class="text-center">
+          <div class="w-14 h-14 bg-brand-50 text-brand-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-xl font-bold">3</div>
+          <h3 class="font-semibold mb-2">You Render</h3>
+          <p class="text-slate-500 text-sm">Your React/Vue/Svelte/vanilla app maps skeleton blocks to your own design system components. Full control, zero lock-in.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Design System Showcase -->
+  <section id="showcase" class="py-24 bg-slate-50">
+    <div class="max-w-5xl mx-auto px-6">
+      <h2 class="text-3xl font-bold text-center mb-4">One Skeleton, Infinite Designs</h2>
+      <p class="text-slate-500 text-center max-w-2xl mx-auto mb-12">The same parsed output rendered by four completely different design systems. Your components, your rules.</p>
+
+      <!-- Tabs -->
+      <div class="flex justify-center gap-2 mb-8 flex-wrap">
+        <button class="ds-tab tab-active text-sm px-4 py-2 rounded-lg border border-transparent font-medium transition" data-panel="corporate">SaaS Corporate</button>
+        <button class="ds-tab text-sm px-4 py-2 rounded-lg border border-transparent text-slate-500 hover:text-slate-700 font-medium transition" data-panel="startup">Startup Bold</button>
+        <button class="ds-tab text-sm px-4 py-2 rounded-lg border border-transparent text-slate-500 hover:text-slate-700 font-medium transition" data-panel="terminal">Developer CLI</button>
+        <button class="ds-tab text-sm px-4 py-2 rounded-lg border border-transparent text-slate-500 hover:text-slate-700 font-medium transition" data-panel="minimal">Minimal Editorial</button>
+      </div>
+
+      <!-- Panels -->
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+
+        <!-- Corporate SaaS -->
+        <div class="design-panel active p-8" id="panel-corporate">
+          <p class="text-slate-600 mb-4">Here are the cancelled orders this month:</p>
+          <div class="rounded-lg border border-slate-200 overflow-hidden mb-6 shadow-sm">
+            <table class="w-full text-sm">
+              <thead class="bg-blue-600 text-white">
+                <tr>
+                  <th class="text-left px-4 py-3 font-medium">Order ID</th>
+                  <th class="text-left px-4 py-3 font-medium">Product</th>
+                  <th class="text-left px-4 py-3 font-medium">Price</th>
+                  <th class="text-left px-4 py-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-slate-100 bg-white"><td class="px-4 py-3 font-mono text-xs">ORD-101</td><td class="px-4 py-3">Widget A</td><td class="px-4 py-3">$499</td><td class="px-4 py-3"><span class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full">Cancelled</span></td></tr>
+                <tr class="border-b border-slate-100 bg-slate-50"><td class="px-4 py-3 font-mono text-xs">ORD-102</td><td class="px-4 py-3">Widget B</td><td class="px-4 py-3">$899</td><td class="px-4 py-3"><span class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full">Cancelled</span></td></tr>
+                <tr class="bg-white"><td class="px-4 py-3 font-mono text-xs">ORD-103</td><td class="px-4 py-3">Widget C</td><td class="px-4 py-3">$299</td><td class="px-4 py-3"><span class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full">Cancelled</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="inline-flex items-center gap-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg px-6 py-4 shadow-lg">
+            <div>
+              <p class="text-blue-200 text-xs uppercase tracking-wide">Cancellation Rate</p>
+              <p class="text-3xl font-bold">12%</p>
+            </div>
+            <div class="text-red-300 text-xl">&#x2191;</div>
+          </div>
+        </div>
+
+        <!-- Startup Bold -->
+        <div class="design-panel p-8" id="panel-startup">
+          <p class="text-slate-600 mb-4">Here are the cancelled orders this month:</p>
+          <div class="rounded-2xl overflow-hidden mb-6 border-2 border-purple-200">
+            <table class="w-full text-sm">
+              <thead class="bg-gradient-to-r from-purple-500 to-pink-500 text-white">
+                <tr>
+                  <th class="text-left px-4 py-3 font-semibold">Order ID</th>
+                  <th class="text-left px-4 py-3 font-semibold">Product</th>
+                  <th class="text-left px-4 py-3 font-semibold">Price</th>
+                  <th class="text-left px-4 py-3 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-purple-100"><td class="px-4 py-3 font-bold text-purple-700">ORD-101</td><td class="px-4 py-3">Widget A</td><td class="px-4 py-3 font-semibold">$499</td><td class="px-4 py-3"><span class="bg-red-500 text-white text-xs px-3 py-1 rounded-full font-semibold">CANCELLED</span></td></tr>
+                <tr class="border-b border-purple-100 bg-purple-50/50"><td class="px-4 py-3 font-bold text-purple-700">ORD-102</td><td class="px-4 py-3">Widget B</td><td class="px-4 py-3 font-semibold">$899</td><td class="px-4 py-3"><span class="bg-red-500 text-white text-xs px-3 py-1 rounded-full font-semibold">CANCELLED</span></td></tr>
+                <tr><td class="px-4 py-3 font-bold text-purple-700">ORD-103</td><td class="px-4 py-3">Widget C</td><td class="px-4 py-3 font-semibold">$299</td><td class="px-4 py-3"><span class="bg-red-500 text-white text-xs px-3 py-1 rounded-full font-semibold">CANCELLED</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="inline-flex items-center gap-4 bg-gradient-to-r from-purple-600 via-pink-500 to-orange-400 text-white rounded-2xl px-6 py-5 shadow-xl">
+            <div>
+              <p class="text-white/70 text-xs font-bold uppercase tracking-widest">Cancellation Rate</p>
+              <p class="text-4xl font-black">12%</p>
+            </div>
+            <div class="bg-white/20 rounded-full p-2 text-lg">&#x1F4C8;</div>
+          </div>
+        </div>
+
+        <!-- Developer CLI -->
+        <div class="design-panel p-8 bg-gray-950" id="panel-terminal">
+          <p class="text-green-400 font-mono text-sm mb-4">$ skelemark parse response.md</p>
+          <div class="rounded border border-green-900 overflow-hidden mb-6 font-mono text-sm">
+            <table class="w-full">
+              <thead class="bg-green-900/50 text-green-300">
+                <tr>
+                  <th class="text-left px-3 py-2 font-normal">ORDER_ID</th>
+                  <th class="text-left px-3 py-2 font-normal">PRODUCT</th>
+                  <th class="text-left px-3 py-2 font-normal">PRICE</th>
+                  <th class="text-left px-3 py-2 font-normal">STATUS</th>
+                </tr>
+              </thead>
+              <tbody class="text-green-100">
+                <tr class="border-t border-green-900/50"><td class="px-3 py-2 text-green-400">ORD-101</td><td class="px-3 py-2">Widget A</td><td class="px-3 py-2">$499</td><td class="px-3 py-2 text-red-400">CANCELLED</td></tr>
+                <tr class="border-t border-green-900/50"><td class="px-3 py-2 text-green-400">ORD-102</td><td class="px-3 py-2">Widget B</td><td class="px-3 py-2">$899</td><td class="px-3 py-2 text-red-400">CANCELLED</td></tr>
+                <tr class="border-t border-green-900/50"><td class="px-3 py-2 text-green-400">ORD-103</td><td class="px-3 py-2">Widget C</td><td class="px-3 py-2">$299</td><td class="px-3 py-2 text-red-400">CANCELLED</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="inline-block border border-green-700 rounded px-5 py-3 font-mono text-sm">
+            <span class="text-green-600">cancellation_rate</span> <span class="text-slate-500">=</span> <span class="text-green-100 text-2xl font-bold">12%</span> <span class="text-red-400">&#x25B2; up</span>
+          </div>
+        </div>
+
+        <!-- Minimal Editorial -->
+        <div class="design-panel p-8" id="panel-minimal">
+          <p class="text-slate-600 mb-6 text-lg" style="font-family:Georgia,serif">Here are the cancelled orders this month:</p>
+          <div class="mb-8">
+            <table class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="border-b-2 border-slate-900">
+                  <th class="text-left py-3 pr-6 font-normal text-xs uppercase tracking-widest text-slate-400">Order ID</th>
+                  <th class="text-left py-3 pr-6 font-normal text-xs uppercase tracking-widest text-slate-400">Product</th>
+                  <th class="text-left py-3 pr-6 font-normal text-xs uppercase tracking-widest text-slate-400">Price</th>
+                  <th class="text-left py-3 font-normal text-xs uppercase tracking-widest text-slate-400">Status</th>
+                </tr>
+              </thead>
+              <tbody class="text-slate-700">
+                <tr class="border-b border-slate-200"><td class="py-3 pr-6">ORD-101</td><td class="py-3 pr-6">Widget A</td><td class="py-3 pr-6">$499</td><td class="py-3 text-red-600">Cancelled</td></tr>
+                <tr class="border-b border-slate-200"><td class="py-3 pr-6">ORD-102</td><td class="py-3 pr-6">Widget B</td><td class="py-3 pr-6">$899</td><td class="py-3 text-red-600">Cancelled</td></tr>
+                <tr><td class="py-3 pr-6">ORD-103</td><td class="py-3 pr-6">Widget C</td><td class="py-3 pr-6">$299</td><td class="py-3 text-red-600">Cancelled</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="inline-block">
+            <p class="text-xs uppercase tracking-widest text-slate-400 mb-1">Cancellation Rate</p>
+            <p class="text-5xl font-light text-slate-900" style="font-family:Georgia,serif">12<span class="text-3xl">%</span></p>
+            <p class="text-red-500 text-sm mt-1">Trending up</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quick Start -->
+  <section id="start" class="py-24">
+    <div class="max-w-4xl mx-auto px-6">
+      <h2 class="text-3xl font-bold text-center mb-4">Quick Start</h2>
+      <p class="text-slate-500 text-center mb-12">Three lines to parse. Any framework to render.</p>
+
+      <div class="bg-slate-900 rounded-2xl overflow-hidden border border-slate-800">
+        <div class="flex items-center gap-2 px-5 py-3 border-b border-slate-800">
+          <div class="w-3 h-3 rounded-full bg-red-500/70"></div>
+          <div class="w-3 h-3 rounded-full bg-yellow-500/70"></div>
+          <div class="w-3 h-3 rounded-full bg-green-500/70"></div>
+          <span class="ml-3 text-xs text-slate-500 font-mono">app.ts</span>
+        </div>
+        <pre class="p-5 overflow-x-auto"><code class="text-sm font-mono leading-relaxed"><span class="text-purple-400">import</span> <span class="text-slate-300">{ createParser }</span> <span class="text-purple-400">from</span> <span class="text-green-400">'skelemark'</span>
+
+<span class="text-purple-400">const</span> <span class="text-blue-300">parser</span> <span class="text-slate-500">=</span> <span class="text-yellow-300">createParser</span><span class="text-slate-400">({</span>
+  <span class="text-blue-300">components</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span>
+    <span class="text-green-400">'data-table'</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span>
+      <span class="text-blue-300">propsMap</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span> <span class="text-blue-300">columns</span><span class="text-slate-500">:</span> <span class="text-green-400">'$columns'</span><span class="text-slate-400">,</span> <span class="text-blue-300">rows</span><span class="text-slate-500">:</span> <span class="text-green-400">'$rows'</span> <span class="text-slate-400">}</span>
+    <span class="text-slate-400">},</span>
+    <span class="text-green-400">'stat-card'</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span>
+      <span class="text-blue-300">propsMap</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span> <span class="text-blue-300">label</span><span class="text-slate-500">:</span> <span class="text-green-400">'$.label'</span><span class="text-slate-400">,</span> <span class="text-blue-300">value</span><span class="text-slate-500">:</span> <span class="text-green-400">'$.value'</span> <span class="text-slate-400">}</span>
+    <span class="text-slate-400">}</span>
+  <span class="text-slate-400">}</span>
+<span class="text-slate-400">})</span>
+
+<span class="text-slate-500">// Parse AI response into skeleton blocks</span>
+<span class="text-purple-400">const</span> <span class="text-blue-300">skeleton</span> <span class="text-slate-500">=</span> <span class="text-blue-300">parser</span><span class="text-slate-400">.</span><span class="text-yellow-300">parse</span><span class="text-slate-400">(</span><span class="text-blue-300">aiMarkdown</span><span class="text-slate-400">)</span>
+
+<span class="text-slate-500">// Render with YOUR components</span>
+<span class="text-blue-300">skeleton</span><span class="text-slate-400">.</span><span class="text-yellow-300">map</span><span class="text-slate-400">(</span><span class="text-blue-300">block</span> <span class="text-purple-400">=></span>
+  <span class="text-blue-300">block</span><span class="text-slate-400">.</span><span class="text-blue-300">type</span> <span class="text-slate-500">===</span> <span class="text-green-400">'component'</span>
+    <span class="text-slate-500">?</span> <span class="text-slate-300">&lt;</span><span class="text-yellow-300">Component</span> <span class="text-blue-300">name</span><span class="text-slate-500">=</span><span class="text-slate-400">{</span><span class="text-blue-300">block.name</span><span class="text-slate-400">}</span> <span class="text-slate-500">{...</span><span class="text-blue-300">block.props</span><span class="text-slate-500">}</span> <span class="text-slate-300">/></span>
+    <span class="text-slate-500">:</span> <span class="text-slate-300">&lt;</span><span class="text-yellow-300">Markdown</span><span class="text-slate-300">></span><span class="text-slate-400">{</span><span class="text-blue-300">block.content</span><span class="text-slate-400">}</span><span class="text-slate-300">&lt;/</span><span class="text-yellow-300">Markdown</span><span class="text-slate-300">></span>
+<span class="text-slate-400">)</span></code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="py-24 bg-slate-50">
+    <div class="max-w-5xl mx-auto px-6">
+      <h2 class="text-3xl font-bold text-center mb-12">Built for Production</h2>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-xl p-6 border border-slate-200">
+          <div class="text-brand-500 font-mono text-xs mb-3 uppercase tracking-wide">Zero Dependencies</div>
+          <p class="text-slate-600 text-sm">Pure TypeScript. No runtime deps. 8KB minified. Ships ESM + CJS with full type declarations.</p>
+        </div>
+        <div class="bg-white rounded-xl p-6 border border-slate-200">
+          <div class="text-brand-500 font-mono text-xs mb-3 uppercase tracking-wide">Framework Agnostic</div>
+          <p class="text-slate-600 text-sm">Outputs a JSON skeleton array. React, Vue, Svelte, Solid, vanilla JS — render it however you want.</p>
+        </div>
+        <div class="bg-white rounded-xl p-6 border border-slate-200">
+          <div class="text-brand-500 font-mono text-xs mb-3 uppercase tracking-wide">Streaming Ready</div>
+          <p class="text-slate-600 text-sm">Token-by-token streaming parser emits blocks incrementally. Works with OpenAI, Anthropic, and any SSE stream.</p>
+        </div>
+        <div class="bg-white rounded-xl p-6 border border-slate-200">
+          <div class="text-brand-500 font-mono text-xs mb-3 uppercase tracking-wide">Graceful Degradation</div>
+          <p class="text-slate-600 text-sm">Unclosed fences, malformed JSON, unknown components — everything falls back to markdown. Never throws.</p>
+        </div>
+        <div class="bg-white rounded-xl p-6 border border-slate-200">
+          <div class="text-brand-500 font-mono text-xs mb-3 uppercase tracking-wide">Config-Driven</div>
+          <p class="text-slate-600 text-sm">Register components and prop mappings once. Tables auto-extract to columns + rows. Lists to arrays. Inline JSON passes through.</p>
+        </div>
+        <div class="bg-white rounded-xl p-6 border border-slate-200">
+          <div class="text-brand-500 font-mono text-xs mb-3 uppercase tracking-wide">LLM-Native Syntax</div>
+          <p class="text-slate-600 text-sm">The <code class="bg-slate-100 px-1 rounded text-xs">|||</code> annotation syntax is trivially learnable from a one-line system prompt. No MDX, no special tokens.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Blog CTA -->
+  <section class="py-24">
+    <div class="max-w-3xl mx-auto px-6 text-center">
+      <h2 class="text-3xl font-bold mb-4">Read the Engineering Deep-Dive</h2>
+      <p class="text-slate-500 mb-8 leading-relaxed">Want to understand the architecture decisions, the streaming state machine, and why we chose this approach over JSON mode and MDX? The engineering blog covers it all — and shows you exactly how to contribute.</p>
+      <a href="blog.html" class="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-lg font-medium transition">
+        Read the Blog
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 8.25L21 12m0 0l-3.75 3.75M21 12H3"></path></svg>
+      </a>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 text-slate-400 py-12">
+    <div class="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <p class="text-sm">skelemark &mdash; MIT License</p>
+      <div class="flex items-center gap-6 text-sm">
+        <a href="blog.html" class="hover:text-white transition">Blog</a>
+        <a href="https://github.com/amankumar430206/skelemark" target="_blank" class="hover:text-white transition">GitHub</a>
+        <a href="https://www.npmjs.com/package/skelemark" target="_blank" class="hover:text-white transition">npm</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // ===== Design System Tabs =====
+    document.querySelectorAll('.ds-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.ds-tab').forEach(t => t.classList.remove('tab-active'));
+        document.querySelectorAll('.design-panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('tab-active');
+        document.getElementById('panel-' + tab.dataset.panel).classList.add('active');
+      });
+    });
+
+    // ===== Hero Cycling Animation =====
+    const typingTarget = document.getElementById('typing-target');
+    const previewTarget = document.getElementById('preview-target');
+    const dsLabel = document.getElementById('ds-label');
+    let animationAbort = null;
+    let currentCycle = 0;
+
+    // ---- Scenario definitions ----
+    const scenarios = [
+      // 1. Cancelled Orders → SaaS Corporate
+      {
+        label: 'SaaS Corporate',
+        lines: [
+          { text: 'Here are the cancelled orders this month:\n\n', cls: '' , speed: 22 },
+          { text: '|||data-table\n', cls: 'annotation', speed: 35 },
+          { text: '| Order ID | Product  | Price | Status    |\n', cls: '', speed: 10 },
+          { text: '|----------|----------|-------|-----------|\n', cls: '', speed: 6 },
+          { text: '| ORD-101  | Widget A | $499  | Cancelled |\n', cls: '', speed: 10 },
+          { text: '| ORD-102  | Widget B | $899  | Cancelled |\n', cls: '', speed: 10 },
+          { text: '| ORD-103  | Widget C | $299  | Cancelled |\n', cls: '', speed: 10 },
+          { text: '|||\n\n', cls: 'annotation', speed: 35, render: 'corporate-table' },
+          { text: 'You lost $1,697 in revenue.\n\n', cls: '', speed: 22 },
+          { text: '|||stat-card ', cls: 'annotation', speed: 35 },
+          { text: '{"label":"Cancellation Rate","value":"12%","trend":"up"}\n', cls: 'json-prop', speed: 12 },
+          { text: '|||\n', cls: 'annotation', speed: 35, render: 'corporate-stat' },
+        ],
+        renderers: {
+          'corporate-table': (t) => {
+            addPreviewText(t, 'Here are the cancelled orders this month:');
+            addPreviewHTML(t, `<div class="rounded-lg border border-slate-200 overflow-hidden shadow-sm text-sm fade-swap">
+              <table class="w-full"><thead class="bg-blue-600 text-white"><tr>
+                <th class="text-left px-3 py-2.5 font-medium text-xs">Order ID</th><th class="text-left px-3 py-2.5 font-medium text-xs">Product</th>
+                <th class="text-left px-3 py-2.5 font-medium text-xs">Price</th><th class="text-left px-3 py-2.5 font-medium text-xs">Status</th>
+              </tr></thead><tbody>
+                <tr class="border-b border-slate-100"><td class="px-3 py-2 font-mono text-xs text-blue-600">ORD-101</td><td class="px-3 py-2">Widget A</td><td class="px-3 py-2">$499</td><td class="px-3 py-2"><span class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full">Cancelled</span></td></tr>
+                <tr class="border-b border-slate-100 bg-slate-50"><td class="px-3 py-2 font-mono text-xs text-blue-600">ORD-102</td><td class="px-3 py-2">Widget B</td><td class="px-3 py-2">$899</td><td class="px-3 py-2"><span class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full">Cancelled</span></td></tr>
+                <tr><td class="px-3 py-2 font-mono text-xs text-blue-600">ORD-103</td><td class="px-3 py-2">Widget C</td><td class="px-3 py-2">$299</td><td class="px-3 py-2"><span class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full">Cancelled</span></td></tr>
+              </tbody></table></div>`);
+          },
+          'corporate-stat': (t) => {
+            addPreviewText(t, 'You lost $1,697 in revenue.');
+            addPreviewHTML(t, `<div class="inline-flex items-center gap-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg px-5 py-3 shadow-md fade-swap">
+              <div><p class="text-blue-200 text-xs uppercase tracking-wide">Cancellation Rate</p><p class="text-2xl font-bold">12%</p></div>
+              <span class="text-red-300 text-lg">&uarr;</span></div>`);
+          }
+        }
+      },
+      // 2. Product Launch → Startup Bold
+      {
+        label: 'Startup Bold',
+        lines: [
+          { text: 'Your product launch is off to a great start!\n\n', cls: '', speed: 22 },
+          { text: '|||stat-card ', cls: 'annotation', speed: 35 },
+          { text: '{"label":"New Signups","value":"2,847","trend":"up"}\n', cls: 'json-prop', speed: 12 },
+          { text: '|||\n\n', cls: 'annotation', speed: 35, render: 'startup-signups' },
+          { text: '|||stat-card ', cls: 'annotation', speed: 35 },
+          { text: '{"label":"Conversion Rate","value":"8.3%","trend":"up"}\n', cls: 'json-prop', speed: 12 },
+          { text: '|||\n\n', cls: 'annotation', speed: 35, render: 'startup-conv' },
+          { text: 'Trial-to-paid is above target.\n\n', cls: '', speed: 22 },
+          { text: '|||stat-card ', cls: 'annotation', speed: 35 },
+          { text: '{"label":"MRR Added","value":"$18.4k","trend":"up"}\n', cls: 'json-prop', speed: 12 },
+          { text: '|||\n', cls: 'annotation', speed: 35, render: 'startup-mrr' },
+        ],
+        renderers: {
+          'startup-signups': (t) => {
+            addPreviewText(t, 'Your product launch is off to a great start!');
+            addPreviewHTML(t, `<div class="bg-gradient-to-r from-purple-600 via-pink-500 to-orange-400 text-white rounded-2xl px-5 py-4 shadow-lg fade-swap">
+              <p class="text-white/70 text-xs font-bold uppercase tracking-widest">New Signups</p>
+              <div class="flex items-center gap-2"><p class="text-3xl font-black">2,847</p><span class="bg-white/20 rounded-full px-2 py-0.5 text-xs font-bold">&uarr; 340%</span></div></div>`);
+          },
+          'startup-conv': (t) => {
+            addPreviewHTML(t, `<div class="bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-2xl px-5 py-4 shadow-lg fade-swap">
+              <p class="text-white/70 text-xs font-bold uppercase tracking-widest">Conversion Rate</p>
+              <div class="flex items-center gap-2"><p class="text-3xl font-black">8.3%</p><span class="bg-white/20 rounded-full px-2 py-0.5 text-xs font-bold">&uarr; 2.1pp</span></div></div>`);
+          },
+          'startup-mrr': (t) => {
+            addPreviewText(t, 'Trial-to-paid is above target.');
+            addPreviewHTML(t, `<div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl px-5 py-4 shadow-lg fade-swap">
+              <p class="text-white/70 text-xs font-bold uppercase tracking-widest">MRR Added</p>
+              <div class="flex items-center gap-2"><p class="text-3xl font-black">$18.4k</p><span class="bg-white/20 rounded-full px-2 py-0.5 text-xs font-bold">&uarr; 62%</span></div></div>`);
+          }
+        }
+      },
+      // 3. API Latency → Developer CLI
+      {
+        label: 'Developer CLI',
+        lines: [
+          { text: 'Here\'s the API latency breakdown:\n\n', cls: '', speed: 22 },
+          { text: '|||data-table\n', cls: 'annotation', speed: 35 },
+          { text: '| Endpoint       | p50   | p95    | p99     |\n', cls: '', speed: 10 },
+          { text: '|----------------|-------|--------|---------|\n', cls: '', speed: 6 },
+          { text: '| /api/users     | 12ms  | 45ms   | 120ms   |\n', cls: '', speed: 10 },
+          { text: '| /api/orders    | 34ms  | 89ms   | 210ms   |\n', cls: '', speed: 10 },
+          { text: '| /api/search    | 156ms | 420ms  | 1,240ms |\n', cls: '', speed: 10 },
+          { text: '|||\n\n', cls: 'annotation', speed: 35, render: 'cli-table' },
+          { text: 'The search endpoint needs attention.\n\n', cls: '', speed: 22 },
+          { text: '|||stat-card ', cls: 'annotation', speed: 35 },
+          { text: '{"label":"p99 Avg","value":"523ms","trend":"up"}\n', cls: 'json-prop', speed: 12 },
+          { text: '|||\n', cls: 'annotation', speed: 35, render: 'cli-stat' },
+        ],
+        renderers: {
+          'cli-table': (t) => {
+            t.style.background = '#030712';
+            addPreviewHTML(t, `<p class="text-green-400 font-mono text-xs mb-2 fade-swap">$ skelemark parse latency-report.md</p>`);
+            addPreviewHTML(t, `<div class="rounded border border-green-900 overflow-hidden font-mono text-xs fade-swap">
+              <table class="w-full"><thead class="bg-green-900/50 text-green-300"><tr>
+                <th class="text-left px-2 py-1.5 font-normal">ENDPOINT</th><th class="text-left px-2 py-1.5 font-normal">P50</th>
+                <th class="text-left px-2 py-1.5 font-normal">P95</th><th class="text-left px-2 py-1.5 font-normal">P99</th>
+              </tr></thead><tbody class="text-green-100">
+                <tr class="border-t border-green-900/50"><td class="px-2 py-1.5 text-green-400">/api/users</td><td class="px-2 py-1.5">12ms</td><td class="px-2 py-1.5">45ms</td><td class="px-2 py-1.5 text-green-300">120ms</td></tr>
+                <tr class="border-t border-green-900/50"><td class="px-2 py-1.5 text-green-400">/api/orders</td><td class="px-2 py-1.5">34ms</td><td class="px-2 py-1.5">89ms</td><td class="px-2 py-1.5 text-yellow-300">210ms</td></tr>
+                <tr class="border-t border-green-900/50"><td class="px-2 py-1.5 text-green-400">/api/search</td><td class="px-2 py-1.5">156ms</td><td class="px-2 py-1.5 text-yellow-300">420ms</td><td class="px-2 py-1.5 text-red-400">1,240ms</td></tr>
+              </tbody></table></div>`);
+          },
+          'cli-stat': (t) => {
+            addPreviewHTML(t, `<p class="text-green-400/60 font-mono text-xs mt-1 fade-swap">The search endpoint needs attention.</p>`);
+            addPreviewHTML(t, `<div class="inline-block border border-green-700 rounded px-4 py-2 font-mono text-xs mt-1 fade-swap">
+              <span class="text-green-600">p99_avg</span> <span class="text-slate-500">=</span> <span class="text-green-100 text-xl font-bold">523ms</span> <span class="text-red-400">&#x25B2; up</span></div>`);
+          }
+        }
+      },
+      // 4. Content Calendar → Minimal Editorial
+      {
+        label: 'Minimal Editorial',
+        lines: [
+          { text: 'Here\'s what\'s scheduled this week:\n\n', cls: '', speed: 22 },
+          { text: '|||action-list\n', cls: 'annotation', speed: 35 },
+          { text: '- Publish Q4 retrospective blog post\n', cls: '', speed: 14 },
+          { text: '- Review draft: "Why We Switched to Rust"\n', cls: '', speed: 14 },
+          { text: '- Schedule social media for product update\n', cls: '', speed: 14 },
+          { text: '- Record podcast ep. 12 with guest\n', cls: '', speed: 14 },
+          { text: '|||\n\n', cls: 'annotation', speed: 35, render: 'editorial-list' },
+          { text: 'You\'re ahead of schedule.\n\n', cls: '', speed: 22 },
+          { text: '|||stat-card ', cls: 'annotation', speed: 35 },
+          { text: '{"label":"Posts This Week","value":"4","trend":"up"}\n', cls: 'json-prop', speed: 12 },
+          { text: '|||\n', cls: 'annotation', speed: 35, render: 'editorial-stat' },
+        ],
+        renderers: {
+          'editorial-list': (t) => {
+            addPreviewHTML(t, `<p class="text-slate-600 text-sm mb-3 fade-swap" style="font-family:Georgia,serif">Here's what's scheduled this week:</p>`);
+            addPreviewHTML(t, `<div class="space-y-2.5 fade-swap">
+              <div class="flex items-start gap-3 text-sm"><span class="w-5 h-5 rounded border-2 border-slate-300 shrink-0 mt-0.5"></span><span class="text-slate-700">Publish Q4 retrospective blog post</span></div>
+              <div class="flex items-start gap-3 text-sm"><span class="w-5 h-5 rounded border-2 border-slate-300 shrink-0 mt-0.5"></span><span class="text-slate-700">Review draft: "Why We Switched to Rust"</span></div>
+              <div class="flex items-start gap-3 text-sm"><span class="w-5 h-5 rounded border-2 border-slate-300 shrink-0 mt-0.5"></span><span class="text-slate-700">Schedule social media for product update</span></div>
+              <div class="flex items-start gap-3 text-sm"><span class="w-5 h-5 rounded border-2 border-slate-300 shrink-0 mt-0.5"></span><span class="text-slate-700">Record podcast ep. 12 with guest</span></div>
+            </div>`);
+          },
+          'editorial-stat': (t) => {
+            addPreviewHTML(t, `<p class="text-slate-500 text-xs mt-3 fade-swap" style="font-family:Georgia,serif">You're ahead of schedule.</p>`);
+            addPreviewHTML(t, `<div class="inline-block mt-1 fade-swap">
+              <p class="text-xs uppercase tracking-widest text-slate-400 mb-0.5">Posts This Week</p>
+              <p class="text-4xl font-light text-slate-900" style="font-family:Georgia,serif">4</p>
+              <p class="text-emerald-500 text-xs mt-0.5">&#x2191; Ahead of target</p></div>`);
+          }
+        }
+      }
+    ];
+
+    function addPreviewText(container, text) {
+      const el = document.createElement('p');
+      el.className = 'text-slate-600 text-sm fade-swap';
+      el.textContent = text;
+      container.appendChild(el);
+    }
+
+    function addPreviewHTML(container, html) {
+      const el = document.createElement('div');
+      el.innerHTML = html;
+      container.appendChild(el.firstElementChild);
+    }
+
+    async function runAnimation() {
+      const controller = new AbortController();
+      animationAbort = controller;
+
+      while (!controller.signal.aborted) {
+        const scenario = scenarios[currentCycle % scenarios.length];
+        typingTarget.innerHTML = '';
+        previewTarget.innerHTML = '';
+        previewTarget.style.background = '';
+        dsLabel.textContent = scenario.label;
+        dsLabel.classList.add('fade-swap');
+        setTimeout(() => dsLabel.classList.remove('fade-swap'), 350);
+
+        let currentSpan = null;
+
+        for (const line of scenario.lines) {
+          if (controller.signal.aborted) return;
+
+          if (line.cls) {
+            currentSpan = document.createElement('span');
+            currentSpan.className = line.cls;
+            typingTarget.appendChild(currentSpan);
+          } else {
+            currentSpan = null;
+          }
+
+          const target = currentSpan || typingTarget;
+
+          for (const char of line.text) {
+            if (controller.signal.aborted) return;
+            target.appendChild(document.createTextNode(char));
+            await new Promise(r => setTimeout(r, line.speed));
+          }
+
+          if (line.render && scenario.renderers[line.render]) {
+            await new Promise(r => setTimeout(r, 150));
+            scenario.renderers[line.render](previewTarget);
+          }
+        }
+
+        if (controller.signal.aborted) return;
+
+        const cursor = document.createElement('span');
+        cursor.className = 'cursor-blink';
+        typingTarget.appendChild(cursor);
+
+        // Pause before next cycle
+        await new Promise(r => setTimeout(r, 3500));
+        currentCycle++;
+      }
+    }
+
+    document.getElementById('replay-btn').addEventListener('click', () => {
+      if (animationAbort) animationAbort.abort();
+      currentCycle = 0;
+      setTimeout(runAnimation, 100);
+    });
+
+    setTimeout(runAnimation, 800);
+  </script>
+</body>
+</html>

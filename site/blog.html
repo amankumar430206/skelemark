@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bridging AI Markdown and Design Systems — skelemark Engineering Blog</title>
+  <meta name="description" content="A deep dive into why we built skelemark, the architecture decisions behind parsing AI markdown into design system components, and how to contribute.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: { 400:'#818cf8', 500:'#6366f1', 600:'#4f46e5' },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .prose h2 { scroll-margin-top: 5rem; }
+    .toc-link.active { color: #6366f1; border-left-color: #6366f1; }
+  </style>
+</head>
+<body class="bg-white text-slate-900 font-sans antialiased">
+
+  <!-- Nav -->
+  <nav class="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <a href="index.html" class="text-slate-900 font-bold text-lg tracking-tight">skel<span class="text-brand-500">emark</span></a>
+      <div class="flex items-center gap-6">
+        <a href="index.html" class="text-slate-500 hover:text-slate-900 text-sm transition">Home</a>
+        <a href="index.html#showcase" class="text-slate-500 hover:text-slate-900 text-sm transition hidden sm:block">Showcase</a>
+        <a href="https://github.com/amankumar430206/skelemark" target="_blank" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-sm px-4 py-2 rounded-lg transition">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="pt-16 max-w-6xl mx-auto px-6">
+    <div class="lg:grid lg:grid-cols-[1fr_220px] lg:gap-12">
+
+      <!-- Article -->
+      <article class="py-16 max-w-3xl">
+
+        <!-- Header -->
+        <header class="mb-16">
+          <div class="flex items-center gap-3 mb-6">
+            <span class="bg-brand-50 text-brand-600 text-xs font-mono px-3 py-1 rounded-full">Engineering</span>
+            <span class="text-slate-400 text-sm">December 2026</span>
+          </div>
+          <h1 class="text-4xl sm:text-5xl font-extrabold leading-tight mb-6">Bridging AI Markdown and Design Systems</h1>
+          <p class="text-xl text-slate-500 leading-relaxed">The architecture behind skelemark: why LLMs should write markdown, why your UI shouldn't render it raw, and what goes in between.</p>
+        </header>
+
+        <div class="prose max-w-none">
+
+          <!-- Section 1 -->
+          <h2 id="the-problem" class="text-2xl font-bold mt-16 mb-4">The Problem Nobody Talks About</h2>
+
+          <p class="text-slate-600 leading-relaxed mb-4">Every team building AI-powered products hits the same wall. You have an LLM generating responses, and you have a product with a carefully built design system. The LLM speaks markdown. Your product speaks components. And there's nothing in between.</p>
+
+          <p class="text-slate-600 leading-relaxed mb-4">The typical response from an AI agent looks like this:</p>
+
+          <div class="bg-slate-900 rounded-xl p-5 mb-4 overflow-x-auto">
+            <pre class="font-mono text-sm text-slate-300 leading-relaxed">Here are the cancelled orders this month:
+
+| Order ID | Product  | Price | Status    |
+|----------|----------|-------|-----------|
+| ORD-101  | Widget A | $499  | Cancelled |
+| ORD-102  | Widget B | $899  | Cancelled |
+
+You lost $1,398 in revenue. The cancellation rate is 12%, up from last month.</pre>
+          </div>
+
+          <p class="text-slate-600 leading-relaxed mb-4">This is perfectly good markdown. It's also perfectly wrong for your product. Your design system has a <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm">&lt;DataTable&gt;</code> component with sortable columns, row selection, and export functionality. It has a <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm">&lt;StatCard&gt;</code> with trend indicators and sparklines. Rendering raw markdown with a markdown renderer throws away all of that.</p>
+
+          <p class="text-slate-600 leading-relaxed mb-8">But the AI doesn't know about your components. And it shouldn't have to. That's the fundamental tension: <strong>the LLM's job is content, not presentation</strong>.</p>
+
+          <!-- Section 2 -->
+          <h2 id="failed-approaches" class="text-2xl font-bold mt-16 mb-4">Why Existing Approaches Fall Short</h2>
+
+          <p class="text-slate-600 leading-relaxed mb-4">We looked at every approach teams use today. Each one breaks in a different way.</p>
+
+          <h3 class="text-lg font-semibold mt-8 mb-3">JSON Mode / Structured Output</h3>
+          <p class="text-slate-600 leading-relaxed mb-4">You can force the LLM to output a JSON schema describing the UI. This works, but it's a bad trade-off:</p>
+          <ul class="list-disc pl-6 text-slate-600 mb-4 space-y-2">
+            <li><strong>Token-expensive</strong> &mdash; JSON schema for a table with 5 rows and 4 columns burns ~3x the tokens of the equivalent markdown. Every brace, every key name, every quotation mark costs tokens.</li>
+            <li><strong>Fights the model</strong> &mdash; LLMs are trained on markdown. Asking them to think in JSON UI structures is forcing a translation layer they weren't optimized for.</li>
+            <li><strong>Rigid</strong> &mdash; You need a schema for every possible UI combination. AI responses are infinite; your schema library is finite. What happens when the AI wants to mix a table with a paragraph and a chart? You need a meta-schema for arranging schemas.</li>
+          </ul>
+
+          <h3 class="text-lg font-semibold mt-8 mb-3">MDX</h3>
+          <p class="text-slate-600 leading-relaxed mb-4">MDX lets you embed JSX in markdown. It's great for hand-authored docs. It's terrible for LLM output:</p>
+          <ul class="list-disc pl-6 text-slate-600 mb-4 space-y-2">
+            <li><strong>Hallucination-prone</strong> &mdash; LLMs generate syntactically invalid JSX at a meaningful rate. Missing closing tags, wrong prop types, hallucinated component names. MDX requires a compiler, so invalid syntax means a build error, not a graceful fallback.</li>
+            <li><strong>Framework-locked</strong> &mdash; MDX compiles to React by default. If you're on Vue or Svelte, you need an adapter. If you're server-rendering, you need a build pipeline.</li>
+            <li><strong>Heavy</strong> &mdash; The MDX compiler and runtime add significant bundle weight for what amounts to a "render this AI response" use case.</li>
+          </ul>
+
+          <h3 class="text-lg font-semibold mt-8 mb-3">Custom Regex Parsing</h3>
+          <p class="text-slate-600 leading-relaxed mb-8">Every team's first instinct. You write a regex to detect tables, another for lists, maybe a custom delimiter for components. It works for your first three test cases. Then:</p>
+          <ul class="list-disc pl-6 text-slate-600 mb-8 space-y-2">
+            <li>A table row contains a pipe character in the data</li>
+            <li>The AI puts a table inside a "component" block</li>
+            <li>Streaming chunks split a delimiter across two chunks</li>
+            <li>Malformed input crashes the parser instead of degrading</li>
+          </ul>
+
+          <!-- Section 3 -->
+          <h2 id="our-approach" class="text-2xl font-bold mt-16 mb-4">Our Approach: Annotated Markdown</h2>
+
+          <p class="text-slate-600 leading-relaxed mb-4">The key insight is simple: <strong>let the AI write markdown</strong> (it's native, token-efficient, and what the model is best at) <strong>and add minimal annotations where rich UI is needed</strong>.</p>
+
+          <div class="bg-slate-900 rounded-xl p-5 mb-4 overflow-x-auto">
+            <pre class="font-mono text-sm leading-relaxed"><span class="text-slate-300">Here are the cancelled orders:</span>
+
+<span class="text-amber-400 font-semibold">|||data-table</span>
+<span class="text-slate-300">| Order ID | Product  | Price |
+|----------|----------|-------|
+| ORD-101  | Widget A | $499  |</span>
+<span class="text-amber-400 font-semibold">|||</span>
+
+<span class="text-slate-300">The cancellation rate is concerning.</span>
+
+<span class="text-amber-400 font-semibold">|||stat-card</span> <span class="text-emerald-400">{"label": "Cancellation Rate", "value": "12%", "trend": "up"}</span>
+<span class="text-amber-400 font-semibold">|||</span></pre>
+          </div>
+
+          <p class="text-slate-600 leading-relaxed mb-4">The annotation syntax is three pipes (<code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">|||</code>) to open and close. We chose this deliberately:</p>
+
+          <ul class="list-disc pl-6 text-slate-600 mb-4 space-y-2">
+            <li><strong>Three pipes don't appear in natural markdown.</strong> Single pipe is table syntax. Double pipe doesn't exist. Triple pipe is unambiguous.</li>
+            <li><strong>One-line system prompt addition.</strong> You tell the AI: "Wrap tables in <code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono">|||data-table</code> fences, stats in <code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono">|||stat-card</code> fences." That's it. No schema definition, no examples needed.</li>
+            <li><strong>Inline JSON is optional.</strong> Components like <code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono">data-table</code> derive their props from the markdown content inside. Components like <code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono">stat-card</code> take inline JSON on the opening line. Both patterns work.</li>
+            <li><strong>Graceful degradation.</strong> If the closing fence is missing, it's just markdown. If the JSON is malformed, the component name still works. If the component name is unknown, you get the raw content. The parser never throws.</li>
+          </ul>
+
+          <p class="text-slate-600 leading-relaxed mb-8">skelemark parses this into a flat array of typed blocks &mdash; either <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">{ type: "markdown" }</code> or <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">{ type: "component" }</code>. Your app iterates the array and renders each block with its own components. That's the entire contract.</p>
+
+          <!-- Section 4 -->
+          <h2 id="architecture" class="text-2xl font-bold mt-16 mb-4">Architecture Deep Dive</h2>
+
+          <p class="text-slate-600 leading-relaxed mb-6">The parser is a pipeline of small, focused modules. Each one does one thing and is independently testable.</p>
+
+          <div class="bg-slate-50 rounded-xl border border-slate-200 p-6 mb-6 font-mono text-sm">
+            <div class="text-slate-600 leading-loose">
+              <div class="mb-1">Input string</div>
+              <div class="text-slate-400 mb-1">&nbsp;&nbsp;&nbsp;&nbsp;│</div>
+              <div class="mb-1">&nbsp;&nbsp;&nbsp;&nbsp;▼</div>
+              <div class="bg-white rounded px-3 py-1 inline-block border border-slate-200 mb-1"><span class="text-brand-600 font-semibold">segmenter.ts</span> &mdash; split by ||| fences</div>
+              <div class="text-slate-400 mb-1">&nbsp;&nbsp;&nbsp;&nbsp;│</div>
+              <div class="mb-1">&nbsp;&nbsp;&nbsp;&nbsp;▼</div>
+              <div class="bg-white rounded px-3 py-1 inline-block border border-slate-200 mb-1"><span class="text-brand-600 font-semibold">component.ts</span> &mdash; parse annotation line</div>
+              <div class="text-slate-400 mb-1">&nbsp;&nbsp;&nbsp;&nbsp;│</div>
+              <div class="mb-1">&nbsp;&nbsp;&nbsp;&nbsp;▼</div>
+              <div class="bg-white rounded px-3 py-1 inline-block border border-slate-200 mb-1"><span class="text-brand-600 font-semibold">table.ts / list.ts</span> &mdash; extract structured data</div>
+              <div class="text-slate-400 mb-1">&nbsp;&nbsp;&nbsp;&nbsp;│</div>
+              <div class="mb-1">&nbsp;&nbsp;&nbsp;&nbsp;▼</div>
+              <div class="bg-white rounded px-3 py-1 inline-block border border-slate-200 mb-1"><span class="text-brand-600 font-semibold">props.ts</span> &mdash; resolve propsMap config</div>
+              <div class="text-slate-400 mb-1">&nbsp;&nbsp;&nbsp;&nbsp;│</div>
+              <div class="mb-1">&nbsp;&nbsp;&nbsp;&nbsp;▼</div>
+              <div>SkeletonBlock[]</div>
+            </div>
+          </div>
+
+          <h3 class="text-lg font-semibold mt-8 mb-3">The Segmenter</h3>
+          <p class="text-slate-600 leading-relaxed mb-4">The segmenter (<code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">src/parser/segmenter.ts</code>) is the first pass. It walks the input line by line and splits it into alternating segments: markdown or component. It doesn't parse annotation syntax or extract data &mdash; it just finds the boundaries.</p>
+          <p class="text-slate-600 leading-relaxed mb-4">This matters for testability. You can unit-test the segmenter without thinking about props, tables, or config. And it means streaming can be built on top of the same line-by-line logic.</p>
+
+          <h3 class="text-lg font-semibold mt-8 mb-3">Props Resolution</h3>
+          <p class="text-slate-600 leading-relaxed mb-4">The props resolver (<code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">src/resolver/props.ts</code>) is where config meets content. When you define:</p>
+
+          <div class="bg-slate-900 rounded-xl p-5 mb-4 overflow-x-auto">
+            <pre class="font-mono text-sm leading-relaxed"><span class="text-blue-300">propsMap</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span>
+  <span class="text-blue-300">columns</span><span class="text-slate-500">:</span> <span class="text-green-400">'$columns'</span><span class="text-slate-400">,</span>  <span class="text-slate-500">// extract from markdown table headers</span>
+  <span class="text-blue-300">rows</span><span class="text-slate-500">:</span>    <span class="text-green-400">'$rows'</span><span class="text-slate-400">,</span>     <span class="text-slate-500">// extract from markdown table rows</span>
+  <span class="text-blue-300">title</span><span class="text-slate-500">:</span>   <span class="text-green-400">'$.label'</span><span class="text-slate-400">,</span>    <span class="text-slate-500">// read from inline JSON prop "label"</span>
+  <span class="text-blue-300">items</span><span class="text-slate-500">:</span>   <span class="text-green-400">'$items'</span><span class="text-slate-400">,</span>    <span class="text-slate-500">// extract from markdown list</span>
+  <span class="text-blue-300">content</span><span class="text-slate-500">:</span> <span class="text-green-400">'$raw'</span><span class="text-slate-400">,</span>      <span class="text-slate-500">// raw string content inside the fence</span>
+<span class="text-slate-400">}</span></pre>
+          </div>
+
+          <p class="text-slate-600 leading-relaxed mb-8">The resolver lazily parses tables and lists only when a mapping requests them. If your component only uses <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">$.label</code> from inline JSON, the table parser never runs. Inline JSON props that aren't explicitly mapped still pass through, so the system is additive.</p>
+
+          <!-- Section 5 -->
+          <h2 id="streaming" class="text-2xl font-bold mt-16 mb-4">The Streaming Challenge</h2>
+
+          <p class="text-slate-600 leading-relaxed mb-4">AI responses arrive token by token. Users expect to see content streaming in, not a blank screen followed by a wall of text. This means the parser needs to handle arbitrary chunk boundaries &mdash; a fence split across two chunks, JSON split mid-brace, a table row split mid-pipe.</p>
+
+          <p class="text-slate-600 leading-relaxed mb-4">Our Phase 1 streaming parser was a "buffer-and-reparse" approach: accumulate chunks, re-run the entire segmenter each time, check if the result changed. It worked but was wasteful and couldn't emit blocks incrementally.</p>
+
+          <p class="text-slate-600 leading-relaxed mb-4">Phase 2 rewrote it as a <strong>line-by-line state machine</strong>:</p>
+
+          <div class="bg-slate-50 rounded-xl border border-slate-200 p-6 mb-6">
+            <ul class="space-y-3 text-slate-600 text-sm">
+              <li class="flex gap-3"><span class="text-brand-500 font-bold shrink-0">1.</span> <span>Incoming chunks are split by newlines. The last partial line stays in a <strong>carry buffer</strong> until the next chunk completes it.</span></li>
+              <li class="flex gap-3"><span class="text-brand-500 font-bold shrink-0">2.</span> <span>Each complete line is processed by a two-state machine: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-xs font-mono">markdown</code> or <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-xs font-mono">component</code>.</span></li>
+              <li class="flex gap-3"><span class="text-brand-500 font-bold shrink-0">3.</span> <span>When a <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-xs font-mono">|||name</code> line arrives, accumulated markdown lines are flushed as a block and the state flips to <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-xs font-mono">component</code>.</span></li>
+              <li class="flex gap-3"><span class="text-brand-500 font-bold shrink-0">4.</span> <span>When a closing <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-xs font-mono">|||</code> arrives, the component is resolved (annotation parsed, props resolved) and emitted.</span></li>
+              <li class="flex gap-3"><span class="text-brand-500 font-bold shrink-0">5.</span> <span><code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-xs font-mono">end()</code> flushes whatever state remains. Unclosed fences degrade to markdown, matching <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-xs font-mono">parse()</code> behavior.</span></li>
+            </ul>
+          </div>
+
+          <p class="text-slate-600 leading-relaxed mb-4">This means <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">push()</code> returns completed blocks as they close &mdash; your UI can render them immediately without waiting for the full response. The carry buffer handles the edge case where <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">|||</code> arrives as <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">||</code> + <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">|comp</code> across two chunks.</p>
+
+          <p class="text-slate-600 leading-relaxed mb-8">The streaming and synchronous parsers are tested for consistency: every input that <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">parse()</code> accepts produces the same output when fed through <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">push()</code> + <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">end()</code>, regardless of chunk boundaries.</p>
+
+          <!-- Section 6 -->
+          <h2 id="degradation" class="text-2xl font-bold mt-16 mb-4">Graceful Degradation as a Design Principle</h2>
+
+          <p class="text-slate-600 leading-relaxed mb-4">In production, AI responses are unpredictable. The parser must handle anything without crashing. Our degradation rules:</p>
+
+          <div class="overflow-x-auto mb-8">
+            <table class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="border-b-2 border-slate-200">
+                  <th class="text-left py-3 pr-4 font-semibold text-slate-700">Scenario</th>
+                  <th class="text-left py-3 font-semibold text-slate-700">Behavior</th>
+                </tr>
+              </thead>
+              <tbody class="text-slate-600">
+                <tr class="border-b border-slate-100"><td class="py-3 pr-4">Unclosed <code class="bg-slate-100 px-1 rounded text-xs font-mono">|||</code> fence</td><td class="py-3">Annotation + content become a markdown block</td></tr>
+                <tr class="border-b border-slate-100"><td class="py-3 pr-4">Malformed inline JSON</td><td class="py-3">Component name preserved, JSON ignored</td></tr>
+                <tr class="border-b border-slate-100"><td class="py-3 pr-4">Unknown component name</td><td class="py-3">Emitted as a component block (renderer decides)</td></tr>
+                <tr class="border-b border-slate-100"><td class="py-3 pr-4">Empty component block</td><td class="py-3">Component with empty raw, only inline props</td></tr>
+                <tr class="border-b border-slate-100"><td class="py-3 pr-4">No annotations at all</td><td class="py-3">Single markdown block (pure passthrough)</td></tr>
+                <tr><td class="py-3 pr-4">Whitespace-only input</td><td class="py-3">Empty array</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="text-slate-600 leading-relaxed mb-8">The worst-case output is always valid markdown. This means you can adopt skelemark incrementally &mdash; start by running all AI responses through it. Without any <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sm font-mono">|||</code> annotations, it's a no-op that returns a single markdown block. Add annotations to your system prompt one component at a time.</p>
+
+          <!-- Section 7 -->
+          <h2 id="whats-next" class="text-2xl font-bold mt-16 mb-4">What's Next</h2>
+
+          <p class="text-slate-600 leading-relaxed mb-4">skelemark is currently at Phase 2 (core parser + streaming). Here's the roadmap:</p>
+
+          <div class="space-y-4 mb-8">
+            <div class="flex items-start gap-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
+              <span class="bg-green-100 text-green-700 text-xs font-mono px-2 py-1 rounded shrink-0">Done</span>
+              <div>
+                <p class="font-semibold text-sm">Phase 1: Core Parser</p>
+                <p class="text-slate-500 text-sm">Segmenter, component parser, table/list extraction, props resolution, config schema.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
+              <span class="bg-green-100 text-green-700 text-xs font-mono px-2 py-1 rounded shrink-0">Done</span>
+              <div>
+                <p class="font-semibold text-sm">Phase 2: Streaming Parser</p>
+                <p class="text-slate-500 text-sm">Line-by-line state machine with incremental emission, chunk-boundary handling, carry buffer.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-4 bg-white rounded-xl p-4 border border-slate-200">
+              <span class="bg-amber-100 text-amber-700 text-xs font-mono px-2 py-1 rounded shrink-0">Next</span>
+              <div>
+                <p class="font-semibold text-sm">Phase 3: Zero-Annotation Auto-Detect</p>
+                <p class="text-slate-500 text-sm">Automatically detect tables, lists, and other structures without requiring ||| annotations. The AI writes plain markdown, skelemark infers where components should go.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-4 bg-white rounded-xl p-4 border border-slate-200">
+              <span class="bg-slate-100 text-slate-500 text-xs font-mono px-2 py-1 rounded shrink-0">Planned</span>
+              <div>
+                <p class="font-semibold text-sm">Phase 4: Framework Recipes + Prompt Kit</p>
+                <p class="text-slate-500 text-sm">Ready-to-copy rendering examples for React, Vue, Svelte, Solid. System prompt snippets that teach any LLM the annotation syntax.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 8 -->
+          <h2 id="contributing" class="text-2xl font-bold mt-16 mb-4">Contributing</h2>
+
+          <p class="text-slate-600 leading-relaxed mb-4">skelemark is intentionally small and focused. The codebase is ~400 lines of TypeScript with 65 tests. Here's how to contribute:</p>
+
+          <div class="bg-slate-900 rounded-xl p-5 mb-6 overflow-x-auto">
+            <pre class="font-mono text-sm text-slate-300 leading-relaxed"><span class="text-green-400">git clone</span> https://github.com/amankumar430206/skelemark.git
+<span class="text-green-400">cd</span> skelemark
+<span class="text-green-400">npm install</span>
+<span class="text-green-400">npm test</span>        <span class="text-slate-500"># 65 tests, runs in &lt;1s</span>
+<span class="text-green-400">npm run build</span>   <span class="text-slate-500"># ESM + CJS + types</span></pre>
+          </div>
+
+          <h3 class="text-lg font-semibold mt-8 mb-3">Good first contributions</h3>
+          <ul class="list-disc pl-6 text-slate-600 mb-4 space-y-2">
+            <li><strong>New extractors</strong> &mdash; Beyond tables and lists, what other markdown structures should skelemark auto-extract? Code blocks? Definition lists? Nested blockquotes?</li>
+            <li><strong>Framework recipes</strong> &mdash; Write a rendering example for your framework. Show how to map skeleton blocks to real design system components.</li>
+            <li><strong>Edge case tests</strong> &mdash; Found an AI response that breaks the parser? Add it as a test case.</li>
+            <li><strong>Auto-detect mode</strong> &mdash; Phase 3 work: heuristics for detecting tables and lists without <code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono">|||</code> annotations.</li>
+          </ul>
+
+          <h3 class="text-lg font-semibold mt-8 mb-3">Architecture principles to follow</h3>
+          <ul class="list-disc pl-6 text-slate-600 mb-4 space-y-2">
+            <li><strong>Zero DOM dependencies.</strong> skelemark outputs JSON. It never touches the DOM, never imports React, never references any framework.</li>
+            <li><strong>Every module is independently testable.</strong> If you add a new extractor, it should be testable with just a string in and structured data out.</li>
+            <li><strong>Graceful degradation over errors.</strong> The parser should never throw on bad input. The worst-case output is always a valid markdown block.</li>
+            <li><strong>Minimal API surface.</strong> <code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono">createParser()</code> returns <code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono">{ parse, createStream }</code>. That's it. Resist adding methods.</li>
+          </ul>
+
+          <div class="bg-brand-50 rounded-xl border border-brand-200 p-6 mt-12">
+            <p class="text-brand-800 font-semibold mb-2">Ready to contribute?</p>
+            <p class="text-brand-700 text-sm mb-4">The codebase is small enough to read in 20 minutes. Start with <code class="bg-white px-1.5 py-0.5 rounded text-xs font-mono border border-brand-200">src/parser/segmenter.ts</code> and follow the pipeline through to <code class="bg-white px-1.5 py-0.5 rounded text-xs font-mono border border-brand-200">src/index.ts</code>.</p>
+            <a href="https://github.com/amankumar430206/skelemark" target="_blank" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm px-4 py-2 rounded-lg transition font-medium">
+              View on GitHub
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 8.25L21 12m0 0l-3.75 3.75M21 12H3"></path></svg>
+            </a>
+          </div>
+
+        </div>
+      </article>
+
+      <!-- Sidebar TOC -->
+      <aside class="hidden lg:block py-16">
+        <div class="sticky top-24">
+          <p class="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-4">On this page</p>
+          <nav class="space-y-1">
+            <a href="#the-problem" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">The Problem</a>
+            <a href="#failed-approaches" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Failed Approaches</a>
+            <a href="#our-approach" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Our Approach</a>
+            <a href="#architecture" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Architecture</a>
+            <a href="#streaming" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Streaming</a>
+            <a href="#degradation" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Degradation</a>
+            <a href="#whats-next" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">What's Next</a>
+            <a href="#contributing" class="toc-link block text-sm text-slate-500 hover:text-slate-900 pl-3 border-l-2 border-transparent hover:border-slate-300 py-1 transition">Contributing</a>
+          </nav>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-slate-50 border-t border-slate-200 text-slate-400 py-12 mt-16">
+    <div class="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <p class="text-sm">skelemark &mdash; MIT License</p>
+      <div class="flex items-center gap-6 text-sm">
+        <a href="index.html" class="hover:text-slate-900 transition">Home</a>
+        <a href="https://github.com/amankumar430206/skelemark" target="_blank" class="hover:text-slate-900 transition">GitHub</a>
+        <a href="https://www.npmjs.com/package/skelemark" target="_blank" class="hover:text-slate-900 transition">npm</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- TOC scroll highlight -->
+  <script>
+    const headings = document.querySelectorAll('.prose h2[id]');
+    const tocLinks = document.querySelectorAll('.toc-link');
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          tocLinks.forEach(l => l.classList.remove('active'));
+          const link = document.querySelector(`.toc-link[href="#${entry.target.id}"]`);
+          if (link) link.classList.add('active');
+        }
+      });
+    }, { rootMargin: '-80px 0px -60% 0px' });
+    headings.forEach(h => observer.observe(h));
+  </script>
+</body>
+</html>
