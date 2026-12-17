@@ -330,8 +330,122 @@
     </div>
   </section>
 
-  <!-- Features -->
+  <!-- Chatbot Integration Example -->
   <section class="py-24 bg-slate-50">
+    <div class="max-w-5xl mx-auto px-6">
+      <h2 class="text-3xl font-bold text-center mb-4">Drop Into Any AI Chatbot</h2>
+      <p class="text-slate-500 text-center max-w-2xl mx-auto mb-12">Wire skelemark into your chatbot's streaming pipeline. Rich components appear as the AI types — tables, charts, action cards — without breaking the conversation flow.</p>
+
+      <div class="grid lg:grid-cols-2 gap-6 items-start">
+
+        <!-- Code: Streaming Chatbot Integration -->
+        <div class="bg-slate-900 rounded-2xl overflow-hidden border border-slate-800">
+          <div class="flex items-center gap-2 px-5 py-3 border-b border-slate-800">
+            <div class="w-3 h-3 rounded-full bg-red-500/70"></div>
+            <div class="w-3 h-3 rounded-full bg-yellow-500/70"></div>
+            <div class="w-3 h-3 rounded-full bg-green-500/70"></div>
+            <span class="ml-3 text-xs text-slate-500 font-mono">ChatMessage.tsx</span>
+          </div>
+          <pre class="p-5 overflow-x-auto"><code class="text-sm font-mono leading-relaxed"><span class="text-purple-400">import</span> <span class="text-slate-300">{ createParser }</span> <span class="text-purple-400">from</span> <span class="text-green-400">'skelemark'</span>
+
+<span class="text-purple-400">const</span> <span class="text-blue-300">{ createStream }</span> <span class="text-slate-500">=</span> <span class="text-yellow-300">createParser</span><span class="text-slate-400">({</span>
+  <span class="text-blue-300">components</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span>
+    <span class="text-green-400">'data-table'</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span> <span class="text-blue-300">propsMap</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span>
+      <span class="text-blue-300">columns</span><span class="text-slate-500">:</span> <span class="text-green-400">'$columns'</span><span class="text-slate-400">,</span>
+      <span class="text-blue-300">rows</span><span class="text-slate-500">:</span> <span class="text-green-400">'$rows'</span>
+    <span class="text-slate-400">}},</span>
+    <span class="text-green-400">'action-card'</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span> <span class="text-blue-300">propsMap</span><span class="text-slate-500">:</span> <span class="text-slate-400">{</span>
+      <span class="text-blue-300">title</span><span class="text-slate-500">:</span> <span class="text-green-400">'$.title'</span><span class="text-slate-400">,</span>
+      <span class="text-blue-300">actions</span><span class="text-slate-500">:</span> <span class="text-green-400">'$items'</span>
+    <span class="text-slate-400">}}</span>
+  <span class="text-slate-400">}</span>
+<span class="text-slate-400">})</span>
+
+<span class="text-slate-500">// In your chat message component</span>
+<span class="text-purple-400">async function</span> <span class="text-yellow-300">onStream</span><span class="text-slate-400">(</span><span class="text-blue-300">response</span><span class="text-slate-400">) {</span>
+  <span class="text-purple-400">const</span> <span class="text-blue-300">stream</span> <span class="text-slate-500">=</span> <span class="text-yellow-300">createStream</span><span class="text-slate-400">()</span>
+
+  <span class="text-purple-400">for await</span> <span class="text-slate-400">(</span><span class="text-purple-400">const</span> <span class="text-blue-300">chunk</span> <span class="text-purple-400">of</span> <span class="text-blue-300">response</span><span class="text-slate-400">) {</span>
+    <span class="text-purple-400">const</span> <span class="text-blue-300">blocks</span> <span class="text-slate-500">=</span> <span class="text-blue-300">stream</span><span class="text-slate-400">.</span><span class="text-yellow-300">push</span><span class="text-slate-400">(</span><span class="text-blue-300">chunk</span><span class="text-slate-400">)</span>
+    <span class="text-blue-300">blocks</span><span class="text-slate-400">.</span><span class="text-yellow-300">forEach</span><span class="text-slate-400">(</span><span class="text-blue-300">b</span> <span class="text-purple-400">=></span> <span class="text-yellow-300">appendToChat</span><span class="text-slate-400">(</span><span class="text-blue-300">b</span><span class="text-slate-400">))</span>
+  <span class="text-slate-400">}</span>
+
+  <span class="text-slate-500">// Flush remaining blocks</span>
+  <span class="text-blue-300">stream</span><span class="text-slate-400">.</span><span class="text-yellow-300">end</span><span class="text-slate-400">().</span><span class="text-yellow-300">forEach</span><span class="text-slate-400">(</span><span class="text-blue-300">b</span> <span class="text-purple-400">=></span> <span class="text-yellow-300">appendToChat</span><span class="text-slate-400">(</span><span class="text-blue-300">b</span><span class="text-slate-400">))</span>
+<span class="text-slate-400">}</span>
+
+<span class="text-purple-400">function</span> <span class="text-yellow-300">appendToChat</span><span class="text-slate-400">(</span><span class="text-blue-300">block</span><span class="text-slate-400">) {</span>
+  <span class="text-purple-400">if</span> <span class="text-slate-400">(</span><span class="text-blue-300">block</span><span class="text-slate-400">.</span><span class="text-blue-300">type</span> <span class="text-slate-500">===</span> <span class="text-green-400">'component'</span><span class="text-slate-400">)</span>
+    <span class="text-yellow-300">renderComponent</span><span class="text-slate-400">(</span><span class="text-blue-300">block</span><span class="text-slate-400">.</span><span class="text-blue-300">name</span><span class="text-slate-400">,</span> <span class="text-blue-300">block</span><span class="text-slate-400">.</span><span class="text-blue-300">props</span><span class="text-slate-400">)</span>
+  <span class="text-purple-400">else</span>
+    <span class="text-yellow-300">renderMarkdown</span><span class="text-slate-400">(</span><span class="text-blue-300">block</span><span class="text-slate-400">.</span><span class="text-blue-300">content</span><span class="text-slate-400">)</span>
+<span class="text-slate-400">}</span></code></pre>
+        </div>
+
+        <!-- Visual: Chat UI Mockup -->
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="bg-slate-900 px-5 py-3 flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-brand-500 flex items-center justify-center text-white text-xs font-bold">AI</div>
+            <div>
+              <p class="text-white text-sm font-medium">AI Assistant</p>
+              <p class="text-slate-400 text-xs">Just now</p>
+            </div>
+          </div>
+          <div class="p-5 space-y-4">
+            <p class="text-slate-700 text-sm leading-relaxed">I found 3 flights matching your search. Here's a comparison:</p>
+
+            <!-- Rendered table component in chat -->
+            <div class="rounded-lg border border-slate-200 overflow-hidden text-sm shadow-sm">
+              <table class="w-full">
+                <thead class="bg-brand-500 text-white">
+                  <tr>
+                    <th class="text-left px-3 py-2.5 font-medium text-xs">Flight</th>
+                    <th class="text-left px-3 py-2.5 font-medium text-xs">Depart</th>
+                    <th class="text-left px-3 py-2.5 font-medium text-xs">Price</th>
+                    <th class="text-left px-3 py-2.5 font-medium text-xs">Duration</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="border-b border-slate-100"><td class="px-3 py-2.5 font-medium text-brand-600">UA 234</td><td class="px-3 py-2.5 text-slate-600">8:00 AM</td><td class="px-3 py-2.5 font-semibold">$289</td><td class="px-3 py-2.5 text-slate-500">5h 20m</td></tr>
+                  <tr class="border-b border-slate-100 bg-slate-50"><td class="px-3 py-2.5 font-medium text-brand-600">DL 891</td><td class="px-3 py-2.5 text-slate-600">11:30 AM</td><td class="px-3 py-2.5 font-semibold">$312</td><td class="px-3 py-2.5 text-slate-500">4h 55m</td></tr>
+                  <tr><td class="px-3 py-2.5 font-medium text-brand-600">AA 102</td><td class="px-3 py-2.5 text-slate-600">3:15 PM</td><td class="px-3 py-2.5 font-semibold">$245</td><td class="px-3 py-2.5 text-slate-500">5h 40m</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <p class="text-slate-700 text-sm leading-relaxed">AA 102 is the cheapest option. Want me to check seat availability?</p>
+
+            <!-- Rendered action-card component in chat -->
+            <div class="flex flex-wrap gap-2">
+              <button class="bg-brand-500 hover:bg-brand-600 text-white text-xs px-4 py-2 rounded-lg font-medium transition cursor-default">Book AA 102</button>
+              <button class="border border-slate-300 text-slate-600 text-xs px-4 py-2 rounded-lg font-medium cursor-default">Compare seats</button>
+              <button class="border border-slate-300 text-slate-600 text-xs px-4 py-2 rounded-lg font-medium cursor-default">Check another date</button>
+            </div>
+
+            <!-- How it was annotated -->
+            <div class="mt-4 pt-4 border-t border-dashed border-slate-200">
+              <p class="text-xs text-slate-400 font-mono mb-2">The AI wrote this as markdown:</p>
+              <div class="bg-slate-50 rounded-lg p-3 text-xs font-mono text-slate-500 leading-relaxed">
+                <span class="text-amber-600 font-semibold">|||data-table</span><br>
+                | Flight | Depart | Price | Duration |<br>
+                | UA 234 | 8:00 AM | $289 | 5h 20m |<br>
+                ...<br>
+                <span class="text-amber-600 font-semibold">|||</span><br><br>
+                <span class="text-amber-600 font-semibold">|||action-card</span> <span class="text-emerald-600">{"title":"Quick Actions"}</span><br>
+                - Book AA 102<br>
+                - Compare seats<br>
+                - Check another date<br>
+                <span class="text-amber-600 font-semibold">|||</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="py-24">
     <div class="max-w-5xl mx-auto px-6">
       <h2 class="text-3xl font-bold text-center mb-12">Built for Production</h2>
       <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
