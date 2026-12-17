@@ -483,8 +483,42 @@
     </div>
   </section>
 
+  <!-- Live Playground -->
+  <section id="playground" class="py-24">
+    <div class="max-w-5xl mx-auto px-6">
+      <h2 class="text-3xl font-bold text-center mb-4">Try It Live</h2>
+      <p class="text-slate-500 text-center max-w-2xl mx-auto mb-10">Paste annotated markdown on the left. See your UI components render on the right. No install needed.</p>
+
+      <div class="grid lg:grid-cols-2 gap-0 rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white">
+        <!-- Left: Editor -->
+        <div class="bg-slate-900 flex flex-col">
+          <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <div class="w-3 h-3 rounded-full bg-red-500/70"></div>
+              <div class="w-3 h-3 rounded-full bg-yellow-500/70"></div>
+              <div class="w-3 h-3 rounded-full bg-green-500/70"></div>
+              <span class="ml-2 text-xs text-slate-500 font-mono">input.md</span>
+            </div>
+            <button id="pg-reset" class="text-xs text-slate-500 hover:text-slate-300 font-mono transition">Reset</button>
+          </div>
+          <textarea id="pg-input" spellcheck="false" class="flex-1 bg-transparent text-slate-300 font-mono text-sm p-5 resize-none outline-none min-h-[380px] leading-relaxed placeholder-slate-600" placeholder="Type or paste annotated markdown here..."></textarea>
+        </div>
+        <!-- Right: Preview -->
+        <div class="border-l border-slate-200 flex flex-col">
+          <div class="flex items-center px-4 py-3 border-b border-slate-100">
+            <div class="w-2 h-2 rounded-full bg-green-400 mr-2"></div>
+            <span class="text-xs text-slate-400 font-mono">Live Preview</span>
+          </div>
+          <div id="pg-output" class="flex-1 p-5 space-y-4 min-h-[380px] overflow-auto text-sm"></div>
+        </div>
+      </div>
+
+      <p class="text-center text-xs text-slate-400 mt-4">Uses a client-side demo parser. Install <code class="bg-slate-100 px-1.5 py-0.5 rounded">skelemark</code> for the full streaming API with config-driven prop mapping.</p>
+    </div>
+  </section>
+
   <!-- Features -->
-  <section class="py-24">
+  <section class="py-24 bg-slate-50">
     <div class="max-w-5xl mx-auto px-6">
       <h2 class="text-3xl font-bold text-center mb-12">Built for Production</h2>
       <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -550,6 +584,100 @@
         document.getElementById('panel-' + tab.dataset.panel).classList.add('active');
       });
     });
+
+    // ===== Live Playground =====
+    const pgInput = document.getElementById('pg-input');
+    const pgOutput = document.getElementById('pg-output');
+    const pgReset = document.getElementById('pg-reset');
+
+    const defaultMd = `Here are the Q4 results for the team:\n\n|||data-table\n| Metric | Target | Actual | Status |\n|--------|--------|--------|--------|\n| Revenue | $2.4M | $2.8M | Hit |\n| Churn | <3% | 2.1% | Hit |\n| NPS | 50 | 62 | Exceeded |\n|||\n\nOverall performance is strong.\n\n|||stat-card {"label":"Revenue Growth","value":"17%","trend":"up"}\n|||\n\nKey wins this quarter:\n\n|||action-list\n- Launched v2.0 with streaming support\n- Reduced p99 latency by 40%\n- Onboarded 3 enterprise customers\n- Hit SOC 2 compliance milestone\n|||`;
+
+    pgInput.value = defaultMd;
+
+    function parseMd(input) {
+      const blocks = [];
+      const fenceOpen = /^\|\|\|(\S+)\s*(.*)$/;
+      const fenceClose = /^\|\|\|\s*$/;
+      let lines = input.split('\n'), i = 0;
+
+      while (i < lines.length) {
+        const m = lines[i].match(fenceOpen);
+        if (m) {
+          const name = m[1], inlineJson = m[2].trim();
+          let body = []; i++;
+          while (i < lines.length && !fenceClose.test(lines[i])) { body.push(lines[i]); i++; }
+          i++;
+          let props = {};
+          if (inlineJson) { try { props = JSON.parse(inlineJson); } catch(e) {} }
+          blocks.push({ type:'component', name, body: body.join('\n'), props });
+        } else {
+          let txt = [];
+          while (i < lines.length && !fenceOpen.test(lines[i])) { txt.push(lines[i]); i++; }
+          const content = txt.join('\n').trim();
+          if (content) blocks.push({ type:'markdown', content });
+        }
+      }
+      return blocks;
+    }
+
+    function renderPlayground() {
+      const blocks = parseMd(pgInput.value);
+      pgOutput.innerHTML = '';
+
+      blocks.forEach(b => {
+        if (b.type === 'markdown') {
+          const p = document.createElement('p');
+          p.className = 'text-slate-700 leading-relaxed';
+          p.textContent = b.content;
+          pgOutput.appendChild(p);
+        } else if (b.name === 'data-table') {
+          const rows = b.body.split('\n').filter(r => r.trim() && !r.match(/^\|[\s-|]+\|$/));
+          if (rows.length === 0) return;
+          const parse = r => r.split('|').map(c => c.trim()).filter(Boolean);
+          const headers = parse(rows[0]);
+          const data = rows.slice(1).map(parse);
+          const wrap = document.createElement('div');
+          wrap.className = 'rounded-lg border border-slate-200 overflow-hidden shadow-sm';
+          let html = '<table class="w-full text-sm"><thead class="bg-brand-500 text-white"><tr>';
+          headers.forEach(h => html += `<th class="text-left px-3 py-2.5 font-medium text-xs">${h}</th>`);
+          html += '</tr></thead><tbody>';
+          data.forEach((r, i) => {
+            html += `<tr class="border-t border-slate-100${i%2?' bg-slate-50':''}">`;
+            r.forEach((c, ci) => {
+              const cls = ci===0 ? ' font-medium text-brand-600' : c==='Hit'?' text-green-600 font-medium': c==='Exceeded'?' text-emerald-600 font-semibold':'';
+              html += `<td class="px-3 py-2.5${cls}">${c}</td>`;
+            });
+            html += '</tr>';
+          });
+          html += '</tbody></table>';
+          wrap.innerHTML = html;
+          pgOutput.appendChild(wrap);
+        } else if (b.name === 'stat-card') {
+          const el = document.createElement('div');
+          const trend = b.props.trend === 'up' ? '<span class="text-emerald-500 text-sm ml-2">↑</span>' : b.props.trend === 'down' ? '<span class="text-red-500 text-sm ml-2">↓</span>' : '';
+          el.innerHTML = `<div class="inline-flex items-center gap-3 bg-gradient-to-r from-brand-500 to-brand-600 text-white rounded-xl px-5 py-3.5 shadow-md">
+            <div><p class="text-white/70 text-xs uppercase tracking-wide">${b.props.label||''}</p><p class="text-2xl font-bold">${b.props.value||''}${trend}</p></div></div>`;
+          pgOutput.appendChild(el);
+        } else if (b.name === 'action-list') {
+          const items = b.body.split('\n').map(l => l.replace(/^[\s]*[-*+]\s*/, '').trim()).filter(Boolean);
+          const el = document.createElement('div');
+          el.className = 'space-y-2';
+          items.forEach(item => {
+            el.innerHTML += `<div class="flex items-center gap-3 text-sm"><span class="w-5 h-5 rounded-full border-2 border-brand-300 flex items-center justify-center shrink-0"><svg class="w-3 h-3 text-brand-500" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg></span><span class="text-slate-700">${item}</span></div>`;
+          });
+          pgOutput.appendChild(el);
+        } else {
+          const el = document.createElement('div');
+          el.className = 'bg-slate-50 border border-slate-200 rounded-lg p-3';
+          el.innerHTML = `<p class="text-xs text-slate-400 font-mono mb-1">${b.name}</p><pre class="text-xs text-slate-600 font-mono whitespace-pre-wrap">${b.body}</pre>`;
+          pgOutput.appendChild(el);
+        }
+      });
+    }
+
+    pgInput.addEventListener('input', renderPlayground);
+    pgReset.addEventListener('click', () => { pgInput.value = defaultMd; renderPlayground(); });
+    renderPlayground();
 
     // ===== Hero Cycling Animation =====
     const typingTarget = document.getElementById('typing-target');
