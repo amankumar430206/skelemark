@@ -26,6 +26,7 @@ export function createStreamParser(config: NormalizedConfig) {
           ...autoDetectBlocks(content, config, {
             table: config.autoDetect.table,
             list: config.autoDetect.list,
+            stat: config.autoDetect.stat,
           })
         )
       } else {

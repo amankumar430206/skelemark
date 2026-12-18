@@ -23,6 +23,7 @@ export interface ComponentConfig {
 export interface AutoDetectConfig {
   table?: boolean
   list?: boolean
+  stat?: boolean
 }
 
 export interface ParserConfig {

@@ -32,6 +32,7 @@ export function createParser(config?: ParserConfig): Parser {
             ...autoDetectBlocks(seg.content, normalized, {
               table: normalized.autoDetect.table,
               list: normalized.autoDetect.list,
+              stat: normalized.autoDetect.stat,
             })
           )
         } else {
@@ -48,6 +49,7 @@ export function createParser(config?: ParserConfig): Parser {
               ...autoDetectBlocks(seg.content, normalized, {
                 table: normalized.autoDetect.table,
                 list: normalized.autoDetect.list,
+                stat: normalized.autoDetect.stat,
               })
             )
           } else {

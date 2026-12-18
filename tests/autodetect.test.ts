@@ -229,6 +229,383 @@ End.`)
     })
   })
 
+  describe('stat auto-detection', () => {
+    it('detects **Label:** $value pattern as stat-card', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`Here are the numbers:
+
+**Revenue:** $2.8M
+**Users:** 50,000
+**Churn Rate:** 12.8%
+
+Looking good!`)
+
+      expect(result).toHaveLength(5)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Here are the numbers:' })
+      expect(result[1]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Revenue', value: '$2.8M' },
+      })
+      expect(result[2]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Users', value: '50,000' },
+      })
+      expect(result[3]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Churn Rate', value: '12.8%' },
+      })
+      expect(result[4]).toMatchObject({ type: 'markdown', content: 'Looking good!' })
+    })
+
+    it('detects **Label** — value (dash separator)', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`**Total Revenue** — $5.2M
+**Active Users** — 1.2M`)
+
+      expect(result).toHaveLength(2)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Total Revenue', value: '$5.2M' },
+      })
+      expect(result[1]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Active Users', value: '1.2M' },
+      })
+    })
+
+    it('detects blockquote stat pattern', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`> **Key Metric:** 12.8%
+> **Dispatch Rate:** 95.2%`)
+
+      expect(result).toHaveLength(2)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Key Metric', value: '12.8%' },
+      })
+      expect(result[1]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Dispatch Rate', value: '95.2%' },
+      })
+    })
+
+    it('detects plain Label: value when value is a metric', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`Revenue: $2.8M
+Total Users: 50,000`)
+
+      expect(result).toHaveLength(2)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Revenue', value: '$2.8M' },
+      })
+      expect(result[1]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Total Users', value: '50,000' },
+      })
+    })
+
+    it('does not detect plain Label: value when value has no metric', () => {
+      const parser = createParser({ autoDetect: true })
+
+      const result = parser.parse(`Name: Alice
+Status: Active`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+
+    it('detects list-style stats (- **Label:** value)', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`Key metrics:
+
+- **Revenue:** $2.8M
+- **Growth:** 15%
+- **MRR:** $233K`)
+
+      expect(result).toHaveLength(4)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Key metrics:' })
+      expect(result[1]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Revenue', value: '$2.8M' },
+      })
+      expect(result[2]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Growth', value: '15%' },
+      })
+      expect(result[3]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'MRR', value: '$233K' },
+      })
+    })
+
+    it('detects trend up from symbols and words', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value', trend: '$.trend' } },
+        },
+      })
+
+      const result = parser.parse(`**Revenue:** $2.8M ↑
+**Users:** 50K increased from 40K
+**Growth:** 15% (+3%)`)
+
+      expect(result).toHaveLength(3)
+      expect((result[0] as any).props.trend).toBe('up')
+      expect((result[1] as any).props.trend).toBe('up')
+      expect((result[2] as any).props.trend).toBe('up')
+    })
+
+    it('detects trend down from symbols and words', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value', trend: '$.trend' } },
+        },
+      })
+
+      const result = parser.parse(`**Churn:** 5.2% ↓
+**Errors:** 150 decreased from 300
+**Cost:** $1.2M (-8%)`)
+
+      expect(result).toHaveLength(3)
+      expect((result[0] as any).props.trend).toBe('down')
+      expect((result[1] as any).props.trend).toBe('down')
+      expect((result[2] as any).props.trend).toBe('down')
+    })
+
+    it('detects various currency formats', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`**USD:** $2.8M
+**EUR:** €500K
+**GBP:** £1.2M
+**JPY:** ¥100B
+**INR:** ₹5.2 Cr`)
+
+      expect(result).toHaveLength(5)
+      expect(result.every(b => b.type === 'component' && (b as any).name === 'stat-card')).toBe(true)
+    })
+
+    it('detects numbers with units (ms, x, h, d)', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`**Latency:** 150ms
+**Improvement:** 3.5x
+**Uptime:** 24h`)
+
+      expect(result).toHaveLength(3)
+      expect(result.every(b => b.type === 'component')).toBe(true)
+    })
+
+    it('detects ratios as metric values', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`**Win Rate:** 3:1`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Win Rate', value: '3:1' },
+      })
+    })
+
+    it('allows one blank line between stat lines', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`**Revenue:** $2.8M
+
+**Users:** 50K`)
+
+      expect(result).toHaveLength(2)
+      expect(result[0]).toMatchObject({ type: 'component', name: 'stat-card' })
+      expect(result[1]).toMatchObject({ type: 'component', name: 'stat-card' })
+    })
+
+    it('can be disabled selectively', () => {
+      const parser = createParser({
+        autoDetect: { table: true, list: true, stat: false },
+      })
+
+      const result = parser.parse(`**Revenue:** $2.8M
+**Users:** 50K`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+
+    it('coexists with tables and lists', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'data-table': { propsMap: { columns: '$columns', rows: '$rows' } },
+          'action-list': { propsMap: { items: '$items' } },
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`Overview:
+
+**Revenue:** $2.8M
+**Users:** 50K
+
+Details:
+
+| Product | Sales |
+|---------|-------|
+| Widget  | 150   |
+
+Next steps:
+
+- Scale marketing
+- Fix onboarding`)
+
+      expect(result).toHaveLength(7)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Overview:' })
+      expect(result[1]).toMatchObject({ type: 'component', name: 'stat-card' })
+      expect(result[2]).toMatchObject({ type: 'component', name: 'stat-card' })
+      expect(result[3]).toMatchObject({ type: 'markdown', content: 'Details:' })
+      expect(result[4]).toMatchObject({ type: 'component', name: 'data-table' })
+      expect(result[5]).toMatchObject({ type: 'markdown', content: 'Next steps:' })
+      expect(result[6]).toMatchObject({ type: 'component', name: 'action-list' })
+    })
+
+    it('emits stat-card without propsMap config', () => {
+      const parser = createParser({ autoDetect: true })
+
+      const result = parser.parse(`**Revenue:** $2.8M`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+      })
+      expect((result[0] as any).raw).toBe('**Revenue:** $2.8M')
+    })
+
+    it('works with streaming', () => {
+      const config = {
+        autoDetect: true as const,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value', trend: '$.trend' } },
+        },
+      }
+
+      const input = `KPIs:
+
+**Revenue:** $2.8M ↑
+**Churn:** 5.2% ↓
+
+Summary done.
+`
+
+      const parser = createParser(config)
+      const expected = parser.parse(input)
+
+      const stream = parser.createStream()
+      const all = [...stream.push(input), ...stream.end()]
+
+      expect(all).toEqual(expected)
+    })
+
+    it('single stat line is detected (no minimum count)', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`The key number:
+
+**Revenue:** $2.8M
+
+That's it.`)
+
+      expect(result).toHaveLength(3)
+      expect(result[0]).toMatchObject({ type: 'markdown' })
+      expect(result[1]).toMatchObject({ type: 'component', name: 'stat-card' })
+      expect(result[2]).toMatchObject({ type: 'markdown' })
+    })
+
+    it('does not false-positive on regular bold text', () => {
+      const parser = createParser({ autoDetect: true })
+
+      const result = parser.parse(`**This is a heading**
+
+This is a paragraph with **bold** words in it.
+
+**Another heading here**`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+  })
+
   describe('without propsMap config', () => {
     it('still emits component blocks with empty props and raw content', () => {
       const parser = createParser({ autoDetect: true })

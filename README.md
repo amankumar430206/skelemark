@@ -245,6 +245,39 @@ Next steps:
 // skeleton[3] → component: action-list with items
 ```
 
+Auto-detect also recognizes **stat patterns** — metric lines that LLMs naturally write:
+
+```ts
+const parser = createParser({
+  autoDetect: true,
+  components: {
+    'stat-card': { propsMap: { label: '$.label', value: '$.value', trend: '$.trend' } },
+  }
+})
+
+const skeleton = parser.parse(`
+**Revenue:** $2.8M ↑
+**Churn Rate:** 5.2% ↓
+**Active Users:** 50,000
+`)
+
+// skeleton[0] → stat-card { label: "Revenue", value: "$2.8M", trend: "up" }
+// skeleton[1] → stat-card { label: "Churn Rate", value: "5.2%", trend: "down" }
+// skeleton[2] → stat-card { label: "Active Users", value: "50,000" }
+```
+
+Recognized stat patterns:
+- `**Label:** $2.8M` — bold label with colon
+- `**Label** — $5.2M` — bold label with dash
+- `> **Label:** 12.8%` — blockquote stats
+- `- **Label:** $2.8M` — list-style stats
+- `Revenue: $2.8M` — plain label (requires metric value)
+- `📊 Revenue: $2.8M` — emoji-prefixed labels
+
+Recognized metric values: currencies (`$`, `€`, `£`, `¥`, `₹`, `₩`), percentages, suffixed numbers (`50K`, `1.2M`), numbers with units (`150ms`, `3.5x`), comma-separated numbers, and ratios (`3:1`).
+
+Trend detection: `↑`, `↓`, `▲`, `▼`, `(+15%)`, `(-8%)`, and words like "increased", "decreased", "grew", "dropped".
+
 Auto-detect is **opt-in** and works alongside manual `|||` fences — fenced components always take priority, and auto-detect only runs on the remaining markdown blocks.
 
 Configure which structures to detect:
@@ -252,6 +285,9 @@ Configure which structures to detect:
 ```ts
 // Detect only tables, not lists
 createParser({ autoDetect: { table: true, list: false } })
+
+// Stats only, no tables or lists
+createParser({ autoDetect: { table: false, list: false, stat: true } })
 
 // Detect everything (shorthand)
 createParser({ autoDetect: true })
