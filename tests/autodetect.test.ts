@@ -1,0 +1,311 @@
+import { describe, it, expect } from 'vitest'
+import { createParser } from '../src/index'
+
+describe('auto-detect', () => {
+  describe('disabled by default', () => {
+    it('does not auto-detect tables without autoDetect config', () => {
+      const parser = createParser()
+      const result = parser.parse(`Here are results:
+
+| Name | Score |
+|------|-------|
+| Alice | 95 |
+| Bob | 87 |
+
+Good job!`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+  })
+
+  describe('table auto-detection', () => {
+    it('detects a markdown table as data-table component', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'data-table': { propsMap: { columns: '$columns', rows: '$rows' } },
+        },
+      })
+
+      const result = parser.parse(`Here are results:
+
+| Name | Score |
+|------|-------|
+| Alice | 95 |
+| Bob | 87 |
+
+Good job!`)
+
+      expect(result).toHaveLength(3)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Here are results:' })
+      expect(result[1]).toMatchObject({ type: 'component', name: 'data-table' })
+      const table = result[1] as { props: { columns: string[]; rows: Record<string, string>[] } }
+      expect(table.props.columns).toEqual(['Name', 'Score'])
+      expect(table.props.rows).toEqual([
+        { Name: 'Alice', Score: '95' },
+        { Name: 'Bob', Score: '87' },
+      ])
+      expect(result[2]).toMatchObject({ type: 'markdown', content: 'Good job!' })
+    })
+
+    it('detects multiple tables in one block', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'data-table': { propsMap: { columns: '$columns', rows: '$rows' } },
+        },
+      })
+
+      const result = parser.parse(`First table:
+
+| A | B |
+|---|---|
+| 1 | 2 |
+
+Second table:
+
+| X | Y |
+|---|---|
+| 3 | 4 |`)
+
+      expect(result).toHaveLength(4)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'First table:' })
+      expect(result[1]).toMatchObject({ type: 'component', name: 'data-table' })
+      expect(result[2]).toMatchObject({ type: 'markdown', content: 'Second table:' })
+      expect(result[3]).toMatchObject({ type: 'component', name: 'data-table' })
+    })
+
+    it('requires header + separator + at least one data row', () => {
+      const parser = createParser({ autoDetect: true })
+      const result = parser.parse(`Just a header:
+
+| A | B |
+|---|---|`)
+
+      // Only 2 lines (header + separator), not enough for a table
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+
+    it('can be disabled selectively', () => {
+      const parser = createParser({
+        autoDetect: { table: false, list: true },
+      })
+
+      const result = parser.parse(`| A | B |
+|---|---|
+| 1 | 2 |`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+  })
+
+  describe('list auto-detection', () => {
+    it('detects a markdown list as action-list component', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'action-list': { propsMap: { items: '$items' } },
+        },
+      })
+
+      const result = parser.parse(`Things to do:
+
+- Fix the bug
+- Write tests
+- Deploy to prod
+
+That's it.`)
+
+      expect(result).toHaveLength(3)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Things to do:' })
+      expect(result[1]).toMatchObject({ type: 'component', name: 'action-list' })
+      const list = result[1] as { props: { items: string[] } }
+      expect(list.props.items).toEqual(['Fix the bug', 'Write tests', 'Deploy to prod'])
+      expect(result[2]).toMatchObject({ type: 'markdown', content: "That's it." })
+    })
+
+    it('detects ordered lists', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'action-list': { propsMap: { items: '$items' } },
+        },
+      })
+
+      const result = parser.parse(`Steps:
+
+1. First step
+2. Second step
+3. Third step`)
+
+      expect(result).toHaveLength(2)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Steps:' })
+      expect(result[1]).toMatchObject({ type: 'component', name: 'action-list' })
+      const list = result[1] as { props: { items: string[] } }
+      expect(list.props.items).toEqual(['First step', 'Second step', 'Third step'])
+    })
+
+    it('requires at least 2 items for a list', () => {
+      const parser = createParser({ autoDetect: true })
+      const result = parser.parse(`Just one:
+
+- Single item`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+  })
+
+  describe('mixed content', () => {
+    it('detects tables and lists in the same response', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'data-table': { propsMap: { columns: '$columns', rows: '$rows' } },
+          'action-list': { propsMap: { items: '$items' } },
+        },
+      })
+
+      const result = parser.parse(`Here are your orders:
+
+| Order | Status |
+|-------|--------|
+| A-001 | Shipped |
+| A-002 | Pending |
+
+Recommended actions:
+
+- Follow up on A-002
+- Check shipping for A-001
+
+Done.`)
+
+      expect(result).toHaveLength(5)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Here are your orders:' })
+      expect(result[1]).toMatchObject({ type: 'component', name: 'data-table' })
+      expect(result[2]).toMatchObject({ type: 'markdown', content: 'Recommended actions:' })
+      expect(result[3]).toMatchObject({ type: 'component', name: 'action-list' })
+      expect(result[4]).toMatchObject({ type: 'markdown', content: 'Done.' })
+    })
+  })
+
+  describe('coexistence with ||| fences', () => {
+    it('manual fences take priority, auto-detect runs on remaining markdown', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'data-table': { propsMap: { columns: '$columns', rows: '$rows' } },
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      })
+
+      const result = parser.parse(`Summary:
+
+|||stat-card {"label": "Revenue", "value": "$2.8M"}
+|||
+
+Details:
+
+| Product | Sales |
+|---------|-------|
+| Widget  | 150   |
+
+End.`)
+
+      expect(result).toHaveLength(5)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Summary:' })
+      expect(result[1]).toMatchObject({
+        type: 'component',
+        name: 'stat-card',
+        props: { label: 'Revenue', value: '$2.8M' },
+      })
+      // "Details:" + table + "End." come from auto-detect on the remaining markdown
+      expect(result[2]).toMatchObject({ type: 'markdown', content: 'Details:' })
+      expect(result[3]).toMatchObject({ type: 'component', name: 'data-table' })
+      expect(result[4]).toMatchObject({ type: 'markdown', content: 'End.' })
+    })
+  })
+
+  describe('without propsMap config', () => {
+    it('still emits component blocks with empty props and raw content', () => {
+      const parser = createParser({ autoDetect: true })
+
+      const result = parser.parse(`| A | B |
+|---|---|
+| 1 | 2 |`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'data-table',
+      })
+      expect((result[0] as any).raw).toContain('| A | B |')
+    })
+  })
+
+  describe('streaming with auto-detect', () => {
+    it('auto-detects tables in streamed content', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'data-table': { propsMap: { columns: '$columns', rows: '$rows' } },
+        },
+      })
+
+      const stream = parser.createStream()
+      const all: any[] = []
+
+      all.push(...stream.push('Here are results:\n'))
+      all.push(...stream.push('\n'))
+      all.push(...stream.push('| Name | Score |\n'))
+      all.push(...stream.push('|------|-------|\n'))
+      all.push(...stream.push('| Alice | 95 |\n'))
+      all.push(...stream.push('\n'))
+      all.push(...stream.push('|||stat-card {"value": "95"}\n'))
+      // At this point, the markdown before the fence should be flushed
+      // and auto-detect should find the table
+      all.push(...stream.push('|||\n'))
+      all.push(...stream.push('Done\n'))
+      all.push(...stream.end())
+
+      const components = all.filter(b => b.type === 'component')
+      expect(components.length).toBeGreaterThanOrEqual(2)
+      expect(components.some((c: any) => c.name === 'data-table')).toBe(true)
+      expect(components.some((c: any) => c.name === 'stat-card')).toBe(true)
+    })
+
+    it('streaming produces same result as parse() with auto-detect', () => {
+      const config = {
+        autoDetect: true as const,
+        components: {
+          'data-table': { propsMap: { columns: '$columns', rows: '$rows' } },
+          'action-list': { propsMap: { items: '$items' } },
+        },
+      }
+
+      const input = `Report:
+
+| Metric | Value |
+|--------|-------|
+| Revenue | $1M |
+| Users | 500 |
+
+Actions:
+
+- Increase marketing
+- Fix onboarding
+`
+
+      const parser = createParser(config)
+      const expected = parser.parse(input)
+
+      const stream = parser.createStream()
+      const all = [...stream.push(input), ...stream.end()]
+
+      expect(all).toEqual(expected)
+    })
+  })
+})

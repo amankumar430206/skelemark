@@ -1,12 +1,34 @@
-import type { ParserConfig, ComponentConfig } from '../types.js'
+import type { ParserConfig, ComponentConfig, AutoDetectConfig } from '../types.js'
+
+export interface NormalizedAutoDetect {
+  enabled: boolean
+  table: boolean
+  list: boolean
+}
 
 export interface NormalizedConfig {
   components: Record<string, ComponentConfig>
+  autoDetect: NormalizedAutoDetect
 }
 
 export function normalizeConfig(config?: ParserConfig): NormalizedConfig {
+  let autoDetect: NormalizedAutoDetect
+
+  if (config?.autoDetect === true) {
+    autoDetect = { enabled: true, table: true, list: true }
+  } else if (config?.autoDetect && typeof config.autoDetect === 'object') {
+    autoDetect = {
+      enabled: true,
+      table: config.autoDetect.table !== false,
+      list: config.autoDetect.list !== false,
+    }
+  } else {
+    autoDetect = { enabled: false, table: false, list: false }
+  }
+
   return {
     components: config?.components ?? {},
+    autoDetect,
   }
 }
 

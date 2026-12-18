@@ -210,6 +210,53 @@ for await (const chunk of aiStream) {
 const remaining = stream.end()
 ```
 
+## Auto-Detect Mode
+
+Don't want to add `|||` annotations to your AI prompt? Enable auto-detect and skelemark will find tables and lists in plain markdown:
+
+```ts
+const parser = createParser({
+  autoDetect: true,
+  components: {
+    'data-table': { propsMap: { columns: '$columns', rows: '$rows' } },
+    'action-list': { propsMap: { items: '$items' } },
+  }
+})
+
+// Works with zero annotations — plain AI markdown
+const skeleton = parser.parse(`
+Here are your Q4 results:
+
+| Metric  | Value |
+|---------|-------|
+| Revenue | $2.8M |
+| Churn   | 2.1%  |
+
+Next steps:
+
+- Increase marketing spend
+- Fix onboarding flow
+- Hire 2 engineers
+`)
+
+// skeleton[0] → markdown: "Here are your Q4 results:"
+// skeleton[1] → component: data-table with columns/rows
+// skeleton[2] → markdown: "Next steps:"
+// skeleton[3] → component: action-list with items
+```
+
+Auto-detect is **opt-in** and works alongside manual `|||` fences — fenced components always take priority, and auto-detect only runs on the remaining markdown blocks.
+
+Configure which structures to detect:
+
+```ts
+// Detect only tables, not lists
+createParser({ autoDetect: { table: true, list: false } })
+
+// Detect everything (shorthand)
+createParser({ autoDetect: true })
+```
+
 ## Why Not...
 
 **...JSON mode / structured output?**
@@ -279,7 +326,8 @@ const parser = createParser({
     'component-name': {
       propsMap: { /* prop: mapping */ }
     }
-  }
+  },
+  autoDetect: true // or { table: true, list: false }
 })
 ```
 

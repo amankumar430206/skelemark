@@ -20,8 +20,14 @@ export interface ComponentConfig {
   propsMap?: PropsMap
 }
 
+export interface AutoDetectConfig {
+  table?: boolean
+  list?: boolean
+}
+
 export interface ParserConfig {
   components?: Record<string, ComponentConfig>
+  autoDetect?: boolean | AutoDetectConfig
 }
 
 export interface StreamParser {

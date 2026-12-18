@@ -4,6 +4,7 @@ import { segment } from './parser/segmenter.js'
 import { parseAnnotation } from './parser/component.js'
 import { resolveProps } from './resolver/props.js'
 import { createStreamParser } from './parser/stream.js'
+import { autoDetectBlocks } from './parser/autodetect.js'
 
 export type {
   Parser,
@@ -14,6 +15,7 @@ export type {
   ComponentConfig,
   PropsMap,
   StreamParser,
+  AutoDetectConfig,
 } from './types.js'
 
 export function createParser(config?: ParserConfig): Parser {
@@ -25,14 +27,32 @@ export function createParser(config?: ParserConfig): Parser {
 
     for (const seg of segments) {
       if (seg.type === 'markdown') {
-        blocks.push({ type: 'markdown', content: seg.content })
+        if (normalized.autoDetect.enabled) {
+          blocks.push(
+            ...autoDetectBlocks(seg.content, normalized, {
+              table: normalized.autoDetect.table,
+              list: normalized.autoDetect.list,
+            })
+          )
+        } else {
+          blocks.push({ type: 'markdown', content: seg.content })
+        }
         continue
       }
 
       const parsed = seg.annotation ? parseAnnotation(seg.annotation) : null
       if (!parsed) {
         if (seg.content.trim()) {
-          blocks.push({ type: 'markdown', content: seg.content })
+          if (normalized.autoDetect.enabled) {
+            blocks.push(
+              ...autoDetectBlocks(seg.content, normalized, {
+                table: normalized.autoDetect.table,
+                list: normalized.autoDetect.list,
+              })
+            )
+          } else {
+            blocks.push({ type: 'markdown', content: seg.content })
+          }
         }
         continue
       }

@@ -3,6 +3,7 @@ import type { NormalizedConfig } from '../config/schema.js'
 import { parseAnnotation } from './component.js'
 import { resolveProps } from '../resolver/props.js'
 import { getComponentConfig } from '../config/schema.js'
+import { autoDetectBlocks } from './autodetect.js'
 
 const FENCE_OPEN = /^\|\|\|(\S+)(.*)$/
 const FENCE_CLOSE = /^\|\|\|\s*$/
@@ -20,7 +21,16 @@ export function createStreamParser(config: NormalizedConfig) {
   function flushMarkdown() {
     const content = markdownLines.join('\n').trim()
     if (content) {
-      emittedBlocks.push({ type: 'markdown', content })
+      if (config.autoDetect.enabled) {
+        emittedBlocks.push(
+          ...autoDetectBlocks(content, config, {
+            table: config.autoDetect.table,
+            list: config.autoDetect.list,
+          })
+        )
+      } else {
+        emittedBlocks.push({ type: 'markdown', content })
+      }
     }
     markdownLines = []
   }

@@ -370,7 +370,7 @@ You lost $1,398 in revenue. The cancellation rate is 12%, up from last month.</p
           <!-- Section 7 -->
           <h2 id="whats-next" class="text-2xl font-bold mt-16 mb-4">What's Next</h2>
 
-          <p class="text-slate-600 leading-relaxed mb-4">skelemark is currently at Phase 2 (core parser + streaming). Here's the roadmap:</p>
+          <p class="text-slate-600 leading-relaxed mb-4">skelemark is currently at Phase 3 (core parser + streaming + auto-detect). Here's the roadmap:</p>
 
           <div class="space-y-4 mb-8">
             <div class="flex items-start gap-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
@@ -387,11 +387,11 @@ You lost $1,398 in revenue. The cancellation rate is 12%, up from last month.</p
                 <p class="text-slate-500 text-sm">Line-by-line state machine with incremental emission, chunk-boundary handling, carry buffer.</p>
               </div>
             </div>
-            <div class="flex items-start gap-4 bg-white rounded-xl p-4 border border-slate-200">
-              <span class="bg-amber-100 text-amber-700 text-xs font-mono px-2 py-1 rounded shrink-0">Next</span>
+            <div class="flex items-start gap-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
+              <span class="bg-green-100 text-green-700 text-xs font-mono px-2 py-1 rounded shrink-0">Done</span>
               <div>
                 <p class="font-semibold text-sm">Phase 3: Zero-Annotation Auto-Detect</p>
-                <p class="text-slate-500 text-sm">Automatically detect tables, lists, and other structures without requiring ||| annotations. The AI writes plain markdown, skelemark infers where components should go.</p>
+                <p class="text-slate-500 text-sm">Opt-in <code class="bg-white px-1 py-0.5 rounded text-xs font-mono border border-slate-200">autoDetect</code> mode finds tables and lists in plain markdown without <code class="bg-white px-1 py-0.5 rounded text-xs font-mono border border-slate-200">|||</code> annotations. Works alongside manual fences.</p>
               </div>
             </div>
             <div class="flex items-start gap-4 bg-white rounded-xl p-4 border border-slate-200">
