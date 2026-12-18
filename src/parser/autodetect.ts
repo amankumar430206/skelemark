@@ -3,6 +3,14 @@ import type { NormalizedConfig } from '../config/schema.js'
 import { getComponentConfig } from '../config/schema.js'
 import { resolveProps } from '../resolver/props.js'
 
+// --- Code block detection ---
+const CODE_FENCE_OPEN = /^(`{3,}|~{3,})(\S*)(.*)$/
+const HEADING_LINE = /^(#{1,6})\s+(.+)$/
+
+// --- Callout detection ---
+const CALLOUT_KEYWORDS = /^>\s*\*?\*?\s*(?:\[!)?(?:note|tip|warning|caution|danger|important|info|success|error|bug|example|quote|abstract|todo|faq|question|failure|check)(?:\])?\s*[:!]?\*?\*?\s*/i
+const BLOCKQUOTE_LINE = /^>\s?(.*)$/
+
 // --- Table detection ---
 const TABLE_ROW = /^\|.+\|/
 const SEPARATOR_ROW = /^\|[\s\-:|]+\|$/
@@ -121,6 +129,9 @@ function tryMatchStat(line: string): StatMatch | null {
     let label = rawLabel.replace(/\*\*/g, '').replace(/[:：]+$/, '').trim()
     const valuePart = rawValue.replace(/\*\*/g, '')
 
+    // Skip blockquote lines where the label is a callout keyword
+    if (pattern === BLOCKQUOTE_STAT && /^(?:note|tip|warning|caution|danger|important|info|success|error|bug|example|quote|abstract|todo|faq|question|failure|check)$/i.test(label)) continue
+
     if (requiresMetric && !extractMetricValue(valuePart)) continue
 
     // Skip if label looks like a regular sentence (too long)
@@ -149,10 +160,14 @@ function isListLine(line: string): boolean {
 }
 
 interface DetectedRegion {
-  type: 'table' | 'list' | 'stat'
+  type: 'table' | 'list' | 'stat' | 'code' | 'callout' | 'heading'
   startLine: number
   endLine: number
   stats?: StatMatch[]
+  language?: string
+  calloutType?: string
+  headingLevel?: number
+  headingText?: string
 }
 
 function detectRegions(lines: string[], autoDetect: AutoDetectConfig): DetectedRegion[] {
@@ -164,6 +179,54 @@ function detectRegions(lines: string[], autoDetect: AutoDetectConfig): DetectedR
 
     // Skip empty lines
     if (!trimmed) { i++; continue }
+
+    // Detect code blocks first — they can contain anything inside
+    if (autoDetect.code) {
+      const codeMatch = trimmed.match(CODE_FENCE_OPEN)
+      if (codeMatch) {
+        const fence = codeMatch[1]
+        const lang = codeMatch[2] || ''
+        const start = i
+        i++
+        while (i < lines.length) {
+          if (lines[i].trim().startsWith(fence) && lines[i].trim().length <= fence.length + 1) {
+            i++
+            break
+          }
+          i++
+        }
+        regions.push({ type: 'code', startLine: start, endLine: i, language: lang })
+        continue
+      }
+    }
+
+    // Detect callouts: blockquote lines starting with a keyword
+    if (autoDetect.callout && CALLOUT_KEYWORDS.test(trimmed)) {
+      const start = i
+      const firstLine = trimmed
+      // Extract callout type from the first line
+      const typeMatch = firstLine.match(/(?:\[!)?(?:note|tip|warning|caution|danger|important|info|success|error|bug|example|quote|abstract|todo|faq|question|failure|check)/i)
+      const calloutType = typeMatch ? typeMatch[0].replace('[!', '').toLowerCase() : 'note'
+      i++
+      // Gather continuation lines (blockquote lines or empty blockquote)
+      while (i < lines.length && BLOCKQUOTE_LINE.test(lines[i])) {
+        i++
+      }
+      regions.push({ type: 'callout', startLine: start, endLine: i, calloutType })
+      continue
+    }
+
+    // Detect headings: # through ######
+    if (autoDetect.heading) {
+      const headingMatch = trimmed.match(HEADING_LINE)
+      if (headingMatch) {
+        const level = headingMatch[1].length
+        const text = headingMatch[2].trim()
+        regions.push({ type: 'heading', startLine: i, endLine: i + 1, headingLevel: level, headingText: text })
+        i++
+        continue
+      }
+    }
 
     // Detect tables: header row + separator + data rows
     if (autoDetect.table && isTableLine(lines[i])) {
@@ -253,6 +316,8 @@ export function autoDetectBlocks(
       }
     }
 
+    const regionContent = lines.slice(region.startLine, region.endLine).join('\n')
+
     if (region.type === 'stat' && region.stats) {
       for (const stat of region.stats) {
         const inlineProps: Record<string, unknown> = {
@@ -275,8 +340,45 @@ export function autoDetectBlocks(
           raw: stat.raw,
         })
       }
+    } else if (region.type === 'code') {
+      // Extract content between fences (strip opening and closing fence lines)
+      const codeLines = lines.slice(region.startLine + 1, region.endLine - 1)
+      const code = codeLines.join('\n')
+      const inlineProps: Record<string, unknown> = { code }
+      if (region.language) inlineProps.language = region.language
+
+      const compConfig = getComponentConfig(config, 'code-block')
+      const props = resolveProps(compConfig?.propsMap, inlineProps, regionContent)
+      blocks.push({ type: 'component', name: 'code-block', props, raw: regionContent })
+
+    } else if (region.type === 'callout') {
+      // Strip leading > from each line to get clean content
+      const bodyLines = lines.slice(region.startLine, region.endLine)
+        .map(l => l.replace(/^>\s?/, ''))
+      // Remove the keyword line prefix (e.g., **Note:** or [!note])
+      let body = bodyLines.join('\n')
+      body = body.replace(/^\*?\*?\s*(?:\[!)?(?:note|tip|warning|caution|danger|important|info|success|error|bug|example|quote|abstract|todo|faq|question|failure|check)(?:\])?\s*[:!]?\*?\*?\s*/i, '').trim()
+
+      const inlineProps: Record<string, unknown> = {
+        type: region.calloutType || 'note',
+        content: body,
+      }
+
+      const compConfig = getComponentConfig(config, 'callout')
+      const props = resolveProps(compConfig?.propsMap, inlineProps, regionContent)
+      blocks.push({ type: 'component', name: 'callout', props, raw: regionContent })
+
+    } else if (region.type === 'heading') {
+      const inlineProps: Record<string, unknown> = {
+        level: region.headingLevel,
+        text: region.headingText,
+      }
+
+      const compConfig = getComponentConfig(config, 'heading')
+      const props = resolveProps(compConfig?.propsMap, inlineProps, regionContent)
+      blocks.push({ type: 'component', name: 'heading', props, raw: regionContent })
+
     } else {
-      const regionContent = lines.slice(region.startLine, region.endLine).join('\n')
       const componentName = region.type === 'table' ? 'data-table' : 'action-list'
 
       const compConfig = getComponentConfig(config, componentName)

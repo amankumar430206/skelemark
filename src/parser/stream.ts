@@ -23,11 +23,7 @@ export function createStreamParser(config: NormalizedConfig) {
     if (content) {
       if (config.autoDetect.enabled) {
         emittedBlocks.push(
-          ...autoDetectBlocks(content, config, {
-            table: config.autoDetect.table,
-            list: config.autoDetect.list,
-            stat: config.autoDetect.stat,
-          })
+          ...autoDetectBlocks(content, config, config.autoDetect)
         )
       } else {
         emittedBlocks.push({ type: 'markdown', content })

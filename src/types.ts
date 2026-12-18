@@ -24,6 +24,9 @@ export interface AutoDetectConfig {
   table?: boolean
   list?: boolean
   stat?: boolean
+  code?: boolean
+  callout?: boolean
+  heading?: boolean
 }
 
 export interface ParserConfig {

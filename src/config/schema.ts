@@ -5,6 +5,9 @@ export interface NormalizedAutoDetect {
   table: boolean
   list: boolean
   stat: boolean
+  code: boolean
+  callout: boolean
+  heading: boolean
 }
 
 export interface NormalizedConfig {
@@ -16,16 +19,19 @@ export function normalizeConfig(config?: ParserConfig): NormalizedConfig {
   let autoDetect: NormalizedAutoDetect
 
   if (config?.autoDetect === true) {
-    autoDetect = { enabled: true, table: true, list: true, stat: true }
+    autoDetect = { enabled: true, table: true, list: true, stat: true, code: true, callout: true, heading: true }
   } else if (config?.autoDetect && typeof config.autoDetect === 'object') {
     autoDetect = {
       enabled: true,
       table: config.autoDetect.table !== false,
       list: config.autoDetect.list !== false,
       stat: config.autoDetect.stat !== false,
+      code: config.autoDetect.code !== false,
+      callout: config.autoDetect.callout !== false,
+      heading: config.autoDetect.heading !== false,
     }
   } else {
-    autoDetect = { enabled: false, table: false, list: false, stat: false }
+    autoDetect = { enabled: false, table: false, list: false, stat: false, code: false, callout: false, heading: false }
   }
 
   return {

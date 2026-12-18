@@ -29,11 +29,7 @@ export function createParser(config?: ParserConfig): Parser {
       if (seg.type === 'markdown') {
         if (normalized.autoDetect.enabled) {
           blocks.push(
-            ...autoDetectBlocks(seg.content, normalized, {
-              table: normalized.autoDetect.table,
-              list: normalized.autoDetect.list,
-              stat: normalized.autoDetect.stat,
-            })
+            ...autoDetectBlocks(seg.content, normalized, normalized.autoDetect)
           )
         } else {
           blocks.push({ type: 'markdown', content: seg.content })
@@ -46,11 +42,7 @@ export function createParser(config?: ParserConfig): Parser {
         if (seg.content.trim()) {
           if (normalized.autoDetect.enabled) {
             blocks.push(
-              ...autoDetectBlocks(seg.content, normalized, {
-                table: normalized.autoDetect.table,
-                list: normalized.autoDetect.list,
-                stat: normalized.autoDetect.stat,
-              })
+              ...autoDetectBlocks(seg.content, normalized, normalized.autoDetect)
             )
           } else {
             blocks.push({ type: 'markdown', content: seg.content })

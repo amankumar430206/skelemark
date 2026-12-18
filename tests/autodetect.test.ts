@@ -606,6 +606,379 @@ This is a paragraph with **bold** words in it.
     })
   })
 
+  describe('code block auto-detection', () => {
+    it('detects fenced code blocks as code-block component', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'code-block': { propsMap: { code: '$.code', language: '$.language' } },
+        },
+      })
+
+      const result = parser.parse(`Here is an example:
+
+\`\`\`typescript
+const x = 42
+console.log(x)
+\`\`\`
+
+That's it.`)
+
+      expect(result).toHaveLength(3)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Here is an example:' })
+      expect(result[1]).toMatchObject({
+        type: 'component',
+        name: 'code-block',
+        props: { code: 'const x = 42\nconsole.log(x)', language: 'typescript' },
+      })
+      expect(result[2]).toMatchObject({ type: 'markdown', content: "That's it." })
+    })
+
+    it('detects code blocks without language', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'code-block': { propsMap: { code: '$.code', language: '$.language' } },
+        },
+      })
+
+      const result = parser.parse(`\`\`\`
+hello world
+\`\`\``)
+
+      expect(result).toHaveLength(1)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'code-block',
+        props: { code: 'hello world' },
+      })
+      expect((result[0] as any).props.language).toBeUndefined()
+    })
+
+    it('detects tilde code blocks', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'code-block': { propsMap: { code: '$.code', language: '$.language' } },
+        },
+      })
+
+      const result = parser.parse(`~~~python
+print("hi")
+~~~`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'code-block',
+        props: { code: 'print("hi")', language: 'python' },
+      })
+    })
+
+    it('detects multiple code blocks', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'code-block': { propsMap: { code: '$.code', language: '$.language' } },
+        },
+      })
+
+      const result = parser.parse(`Frontend:
+
+\`\`\`jsx
+<App />
+\`\`\`
+
+Backend:
+
+\`\`\`python
+app.run()
+\`\`\``)
+
+      expect(result).toHaveLength(4)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Frontend:' })
+      expect(result[1]).toMatchObject({ type: 'component', name: 'code-block' })
+      expect((result[1] as any).props.language).toBe('jsx')
+      expect(result[2]).toMatchObject({ type: 'markdown', content: 'Backend:' })
+      expect(result[3]).toMatchObject({ type: 'component', name: 'code-block' })
+      expect((result[3] as any).props.language).toBe('python')
+    })
+
+    it('can be disabled selectively', () => {
+      const parser = createParser({
+        autoDetect: { code: false },
+      })
+
+      const result = parser.parse(`\`\`\`js
+x = 1
+\`\`\``)
+
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+
+    it('preserves code content inside block untouched', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'code-block': { propsMap: { code: '$.code' } },
+        },
+      })
+
+      const result = parser.parse(`\`\`\`markdown
+| A | B |
+|---|---|
+| 1 | 2 |
+
+- item one
+- item two
+
+**Revenue:** $2.8M
+\`\`\``)
+
+      expect(result).toHaveLength(1)
+      expect(result[0]).toMatchObject({ type: 'component', name: 'code-block' })
+      expect((result[0] as any).props.code).toContain('| A | B |')
+      expect((result[0] as any).props.code).toContain('- item one')
+      expect((result[0] as any).props.code).toContain('**Revenue:**')
+    })
+  })
+
+  describe('callout auto-detection', () => {
+    it('detects > **Note:** as callout component', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'callout': { propsMap: { type: '$.type', content: '$.content' } },
+        },
+      })
+
+      const result = parser.parse(`Some text.
+
+> **Note:** This is important information
+> that spans multiple lines.
+
+More text.`)
+
+      expect(result).toHaveLength(3)
+      expect(result[0]).toMatchObject({ type: 'markdown', content: 'Some text.' })
+      expect(result[1]).toMatchObject({
+        type: 'component',
+        name: 'callout',
+        props: { type: 'note', content: 'This is important information\nthat spans multiple lines.' },
+      })
+      expect(result[2]).toMatchObject({ type: 'markdown', content: 'More text.' })
+    })
+
+    it('detects > **Warning:** callouts', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'callout': { propsMap: { type: '$.type', content: '$.content' } },
+        },
+      })
+
+      const result = parser.parse(`> **Warning:** Do not delete this file.`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'callout',
+        props: { type: 'warning' },
+      })
+    })
+
+    it('detects GitHub/Obsidian [!NOTE] syntax', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'callout': { propsMap: { type: '$.type', content: '$.content' } },
+        },
+      })
+
+      const result = parser.parse(`> [!TIP]
+> Use auto-detect for best results.`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'callout',
+        props: { type: 'tip' },
+      })
+      expect((result[0] as any).props.content).toContain('Use auto-detect')
+    })
+
+    it('detects all callout types', () => {
+      const keywords = ['note', 'tip', 'warning', 'caution', 'danger', 'important', 'info', 'success', 'error', 'bug', 'example', 'todo', 'faq', 'question']
+
+      for (const kw of keywords) {
+        const parser = createParser({
+          autoDetect: true,
+          components: {
+            'callout': { propsMap: { type: '$.type' } },
+          },
+        })
+        const result = parser.parse(`> **${kw.charAt(0).toUpperCase() + kw.slice(1)}:** Test`)
+        expect(result).toHaveLength(1)
+        expect((result[0] as any).props.type).toBe(kw)
+      }
+    })
+
+    it('does not detect plain blockquotes as callouts', () => {
+      const parser = createParser({ autoDetect: true })
+
+      const result = parser.parse(`> This is just a regular quote
+> without any keyword prefix.`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+
+    it('can be disabled selectively', () => {
+      const parser = createParser({
+        autoDetect: { callout: false },
+      })
+
+      const result = parser.parse(`> **Note:** This should stay markdown.`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+  })
+
+  describe('heading auto-detection', () => {
+    it('detects headings as heading component', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'heading': { propsMap: { level: '$.level', text: '$.text' } },
+        },
+      })
+
+      const result = parser.parse(`## Getting Started
+
+Some intro text.
+
+### Installation
+
+Install it now.`)
+
+      expect(result).toHaveLength(4)
+      expect(result[0]).toMatchObject({
+        type: 'component',
+        name: 'heading',
+        props: { level: 2, text: 'Getting Started' },
+      })
+      expect(result[1]).toMatchObject({ type: 'markdown', content: 'Some intro text.' })
+      expect(result[2]).toMatchObject({
+        type: 'component',
+        name: 'heading',
+        props: { level: 3, text: 'Installation' },
+      })
+      expect(result[3]).toMatchObject({ type: 'markdown', content: 'Install it now.' })
+    })
+
+    it('detects all heading levels', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'heading': { propsMap: { level: '$.level', text: '$.text' } },
+        },
+      })
+
+      for (let level = 1; level <= 6; level++) {
+        const hashes = '#'.repeat(level)
+        const result = parser.parse(`${hashes} Level ${level}`)
+        expect(result).toHaveLength(1)
+        expect((result[0] as any).props.level).toBe(level)
+        expect((result[0] as any).props.text).toBe(`Level ${level}`)
+      }
+    })
+
+    it('can be disabled selectively', () => {
+      const parser = createParser({
+        autoDetect: { heading: false },
+      })
+
+      const result = parser.parse(`## This should stay markdown`)
+
+      expect(result).toHaveLength(1)
+      expect(result[0].type).toBe('markdown')
+    })
+
+    it('coexists with other detectors', () => {
+      const parser = createParser({
+        autoDetect: true,
+        components: {
+          'heading': { propsMap: { level: '$.level', text: '$.text' } },
+          'data-table': { propsMap: { columns: '$columns', rows: '$rows' } },
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+          'code-block': { propsMap: { code: '$.code', language: '$.language' } },
+          'callout': { propsMap: { type: '$.type', content: '$.content' } },
+        },
+      })
+
+      const result = parser.parse(`## Dashboard
+
+**Revenue:** $2.8M
+
+| Product | Sales |
+|---------|-------|
+| Widget  | 150   |
+
+> **Tip:** Check the docs.
+
+\`\`\`bash
+npm install skelemark
+\`\`\``)
+
+      expect(result).toHaveLength(5)
+      expect(result[0]).toMatchObject({ type: 'component', name: 'heading', props: { level: 2, text: 'Dashboard' } })
+      expect(result[1]).toMatchObject({ type: 'component', name: 'stat-card' })
+      expect(result[2]).toMatchObject({ type: 'component', name: 'data-table' })
+      expect(result[3]).toMatchObject({ type: 'component', name: 'callout' })
+      expect(result[4]).toMatchObject({ type: 'component', name: 'code-block' })
+    })
+  })
+
+  describe('streaming with new detectors', () => {
+    it('streaming produces same result as parse() with all detectors', () => {
+      const config = {
+        autoDetect: true as const,
+        components: {
+          'heading': { propsMap: { level: '$.level', text: '$.text' } },
+          'code-block': { propsMap: { code: '$.code', language: '$.language' } },
+          'callout': { propsMap: { type: '$.type', content: '$.content' } },
+          'data-table': { propsMap: { columns: '$columns', rows: '$rows' } },
+          'stat-card': { propsMap: { label: '$.label', value: '$.value' } },
+        },
+      }
+
+      const input = `## Report
+
+**Revenue:** $2.8M
+
+> **Note:** Numbers are preliminary.
+
+\`\`\`sql
+SELECT * FROM sales
+\`\`\`
+
+| Q | Revenue |
+|---|---------|
+| Q1 | $1M   |
+`
+
+      const parser = createParser(config)
+      const expected = parser.parse(input)
+
+      const stream = parser.createStream()
+      const all = [...stream.push(input), ...stream.end()]
+
+      expect(all).toEqual(expected)
+    })
+  })
+
   describe('without propsMap config', () => {
     it('still emits component blocks with empty props and raw content', () => {
       const parser = createParser({ autoDetect: true })

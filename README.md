@@ -278,6 +278,35 @@ Recognized metric values: currencies (`$`, `€`, `£`, `¥`, `₹`, `₩`), per
 
 Trend detection: `↑`, `↓`, `▲`, `▼`, `(+15%)`, `(-8%)`, and words like "increased", "decreased", "grew", "dropped".
 
+Auto-detect also recognizes **code blocks**, **callouts**, and **headings**:
+
+```ts
+const parser = createParser({
+  autoDetect: true,
+  components: {
+    'code-block': { propsMap: { code: '$.code', language: '$.language' } },
+    'callout':    { propsMap: { type: '$.type', content: '$.content' } },
+    'heading':    { propsMap: { level: '$.level', text: '$.text' } },
+  }
+})
+
+const skeleton = parser.parse(`
+## Getting Started
+
+> **Tip:** Use auto-detect for zero-config parsing.
+
+\`\`\`bash
+npm install skelemark
+\`\`\`
+`)
+
+// skeleton[0] → heading { level: 2, text: "Getting Started" }
+// skeleton[1] → callout { type: "tip", content: "Use auto-detect for zero-config parsing." }
+// skeleton[2] → code-block { code: "npm install skelemark", language: "bash" }
+```
+
+Recognized callout types: `note`, `tip`, `warning`, `caution`, `danger`, `important`, `info`, `success`, `error`, `bug`, `example`, `todo`, `faq`, `question`. Supports both `> **Note:**` and GitHub/Obsidian `> [!NOTE]` syntax.
+
 Auto-detect is **opt-in** and works alongside manual `|||` fences — fenced components always take priority, and auto-detect only runs on the remaining markdown blocks.
 
 Configure which structures to detect:
@@ -288,6 +317,9 @@ createParser({ autoDetect: { table: true, list: false } })
 
 // Stats only, no tables or lists
 createParser({ autoDetect: { table: false, list: false, stat: true } })
+
+// Just code blocks and callouts
+createParser({ autoDetect: { table: false, list: false, stat: false, code: true, callout: true, heading: false } })
 
 // Detect everything (shorthand)
 createParser({ autoDetect: true })
